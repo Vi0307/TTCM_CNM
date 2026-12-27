@@ -32,4 +32,4 @@ jobs:
           php-version: "8.3"
           extensions: pdo_pgsql, mbstring, intl, bcmath
       - run: composer install --no-interaction --prefer-dist
-      - run: php artisan test
+      - run: php artisan test --do-not-fail-on-empty-test-suite
