@@ -134,6 +134,15 @@ function CategoriesBrandsPage() {
     fetchCategories();
   }, []);
 
+  // Tự ẩn thông báo thành công nổi ở góc sau 4 giây để tránh che giao diện lâu.
+  useEffect(() => {
+    if (!successMessage) return undefined;
+    const timer = setTimeout(() => {
+      setSuccessMessage('');
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [successMessage]);
+
   // Giải phóng URL tạm của ảnh xem trước mỗi khi đổi file hoặc rời trang để tránh rò rỉ bộ nhớ.
   useEffect(() => {
     if (!brandForm.logoFile) {
@@ -390,11 +399,11 @@ function CategoriesBrandsPage() {
       )}
 
       {successMessage && (
-        <div className="catalog-alert catalog-alert--success" role="status">
+        <div className="catalog-toast" role="status" aria-live="polite">
           <span>{successMessage}</span>
           <button
             type="button"
-            className="catalog-alert__btn"
+            className="catalog-toast__close"
             onClick={() => setSuccessMessage('')}
           >
             Đóng
@@ -562,7 +571,7 @@ function CategoriesBrandsPage() {
                 )}
               </div>
 
-              <div className="catalog-field">
+              <div className="catalog-field catalog-field--checkbox">
                 <label className="catalog-checkbox">
                   <input
                     type="checkbox"
@@ -746,12 +755,20 @@ function CategoriesBrandsPage() {
                   id="brand-logo"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  className="catalog-file-input"
+                  className="catalog-file-input-hidden"
                   onChange={handleLogoFileChange}
                   disabled={submittingBrand}
                 />
+                <label
+                  htmlFor="brand-logo"
+                  className={`catalog-upload-btn ${
+                    submittingBrand ? 'catalog-upload-btn--disabled' : ''
+                  }`}
+                >
+                  {displayedLogoPreview ? 'Đổi ảnh logo' : 'Chọn ảnh logo'}
+                </label>
                 <p className="catalog-field__hint">
-                  Chỉ nhận JPG, PNG, WebP (tối đa 2MB).
+                  JPG, PNG, WebP (tối đa 2MB).
                 </p>
                 {brandErrors.logo && (
                   <p className="catalog-field__error">{brandErrors.logo}</p>
@@ -765,7 +782,7 @@ function CategoriesBrandsPage() {
                       className="catalog-logo-preview__img"
                     />
                     <div className="catalog-logo-preview__meta">
-                      <div>
+                      <div className="catalog-logo-preview__name">
                         {brandForm.logoFile
                           ? brandForm.logoFile.name
                           : 'Logo hiện tại'}

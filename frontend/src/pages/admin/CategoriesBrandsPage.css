@@ -1,30 +1,31 @@
-/* Kiểu dáng cho trang Danh mục và hãng bám theo Figma node 1:3704, dùng CSS thuần đồng bộ với AdminLayout.css. */
+/* Kiểu dáng cho trang Danh mục và hãng bám chính xác số đo Figma node 1:3704 (khung 1360x940), dùng CSS thuần. */
 
 .catalog-page__title {
-  margin: 0 0 24px;
+  margin: 0 0 42px;
   font-size: 30px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.1;
   color: var(--admin-text-primary);
 }
 
-/* Thanh chuyển tab Danh mục / Hãng */
+/* Thanh chuyển tab Danh mục / Hãng (khoảng cách giữa 2 tab 26px, vạch xanh dày 3px sát đường kẻ dưới) */
 .catalog-tabs {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 26px;
   border-bottom: 1px solid var(--admin-border-light);
-  margin-bottom: 24px;
+  margin-bottom: 28px;
 }
 
 .catalog-tabs__btn {
   position: relative;
   background: none;
   border: none;
-  padding: 0 0 12px;
+  padding: 0 0 18px;
   font-family: inherit;
   font-size: 16px;
   font-weight: 700;
+  line-height: 1.1;
   color: var(--admin-text-secondary);
   cursor: pointer;
   transition: color 0.15s ease;
@@ -48,7 +49,7 @@
   background-color: var(--admin-primary);
 }
 
-/* Thông báo trạng thái (lỗi / thành công) */
+/* Thông báo lỗi nội tuyến (có nút Thử lại khi mất kết nối / lỗi tải) */
 .catalog-alert {
   display: flex;
   align-items: center;
@@ -65,12 +66,6 @@
   background-color: var(--admin-danger-bg);
   color: var(--admin-danger-text);
   border: 1px solid #fecdca;
-}
-
-.catalog-alert--success {
-  background-color: #ddf1e6;
-  color: #174d34;
-  border: 1px solid #a6dfc1;
 }
 
 .catalog-alert__actions {
@@ -92,15 +87,50 @@
   cursor: pointer;
 }
 
-/* Bố cục 2 cột: bảng bên trái + form bên phải (theo Figma 1:3704) */
+/* Thông báo thành công nổi ở góc trên bên phải để không đẩy bố cục bảng xuống */
+.catalog-toast {
+  position: fixed;
+  top: 24px;
+  right: 32px;
+  z-index: 120;
+  max-width: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background-color: #ddf1e6;
+  color: #174d34;
+  border: 1px solid #a6dfc1;
+  box-shadow: 0 10px 28px rgba(18, 26, 38, 0.14);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.catalog-toast__close {
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #174d34;
+  text-decoration: underline;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Bố cục 2 cột theo Figma 1:3704: bảng co giãn bên trái, khoảng cách 40px, form cố định 260px sát lề phải */
 .catalog-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px;
-  gap: 32px;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 40px;
   align-items: start;
 }
 
-/* Bảng dữ liệu */
+/* Bảng dữ liệu (đường kẻ đầu bảng 2px #121A26, hàng tiêu đề 47px, mỗi hàng dữ liệu 71px theo Figma 1:3704) */
 .catalog-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -114,17 +144,21 @@
 }
 
 .catalog-table th {
-  padding: 14px 12px;
+  height: 47px;
+  padding: 14px 12px 15px;
   font-size: 14px;
   font-weight: 700;
+  line-height: 1.15;
   color: var(--admin-text-secondary);
   border-bottom: 1px solid var(--admin-border-light);
   white-space: nowrap;
 }
 
 .catalog-table td {
+  height: 71px;
   padding: 16px 12px;
   font-size: 16px;
+  line-height: 1.2;
   color: var(--admin-text-primary);
   border-bottom: 1px solid var(--admin-border-light);
   vertical-align: middle;
@@ -164,6 +198,7 @@
 
 .catalog-table__num {
   text-align: right;
+  padding-right: 20px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -176,7 +211,7 @@
   background: none;
   border: none;
   padding: 2px 0;
-  margin-left: 16px;
+  margin-left: 15px;
   font-family: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -195,7 +230,7 @@
   color: var(--admin-primary-hover);
 }
 
-/* Nhãn trạng thái theo đúng màu Figma 1:3704 */
+/* Nhãn trạng thái đúng số đo Figma 1:3704 (cao 27px, bo 4px, chữ 14px đậm) */
 .catalog-badge {
   display: inline-flex;
   align-items: center;
@@ -205,6 +240,7 @@
   border-radius: 4px;
   font-size: 14px;
   font-weight: 700;
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -250,30 +286,31 @@
   border-bottom: 1px solid var(--admin-border-light);
 }
 
-/* Khối form bên phải (đúng nền #EFF2F5 của Figma 1:3704) */
+/* Khối form bên phải đúng Figma 1:3704 (rộng 260px, nền #EFF2F5, bo góc 6px, đệm 23px 24px 24px) */
 .catalog-form-card {
   background-color: #eff2f5;
   border-radius: 6px;
-  padding: 24px;
+  padding: 23px 24px 24px;
 }
 
 .catalog-form-card__title {
-  margin: 0 0 20px;
+  margin: 0 0 24px;
   font-size: 24px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.1;
   color: var(--admin-text-primary);
 }
 
 .catalog-field {
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .catalog-field__label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
   font-size: 16px;
   font-weight: 700;
+  line-height: 1.1;
   color: var(--admin-text-primary);
 }
 
@@ -294,6 +331,18 @@
 
 .catalog-field__input::placeholder {
   color: #5e6875;
+  font-weight: 700;
+}
+
+/* Ô chọn Loại bám Figma 1:3704: chữ đậm và mũi tên tối màu sắc nét */
+.catalog-field__select {
+  font-weight: 700;
+  padding-right: 36px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23121A26' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  cursor: pointer;
 }
 
 .catalog-field__input:focus,
@@ -310,6 +359,7 @@
 .catalog-field__hint {
   margin: 6px 0 0;
   font-size: 13px;
+  line-height: 1.35;
   color: var(--admin-text-secondary);
 }
 
@@ -320,10 +370,15 @@
   color: var(--admin-danger-text);
 }
 
+.catalog-field--checkbox {
+  margin-top: 26px;
+  margin-bottom: 0;
+}
+
 .catalog-checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   font-size: 16px;
   color: var(--admin-text-primary);
   cursor: pointer;
@@ -338,12 +393,47 @@
   cursor: pointer;
 }
 
-/* Khu vực chọn & xem trước logo */
-.catalog-file-input {
+/* Ẩn input file mặc định của trình duyệt để thay bằng nút đồng bộ thiết kế */
+.catalog-file-input-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.catalog-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  background-color: #ffffff;
+  border: 1px solid #8a96a5;
+  border-radius: 6px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--admin-text-primary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.catalog-upload-btn:hover {
+  border-color: var(--admin-primary);
+  color: var(--admin-primary);
+  background-color: #f8fafc;
+}
+
+.catalog-upload-btn--disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .catalog-logo-preview {
@@ -358,17 +448,24 @@
 }
 
 .catalog-logo-preview__img {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
   border-radius: 4px;
   background-color: #f8fafc;
+  flex-shrink: 0;
 }
 
 .catalog-logo-preview__meta {
   min-width: 0;
   font-size: 13px;
   color: var(--admin-text-secondary);
+}
+
+.catalog-logo-preview__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .catalog-logo-preview__remove {
@@ -389,7 +486,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 28px;
 }
 
 .admin-btn {
@@ -500,9 +597,16 @@
 @media (max-width: 1080px) {
   .catalog-grid {
     grid-template-columns: 1fr;
+    gap: 28px;
   }
 
   .catalog-form-card {
-    max-width: 460px;
+    max-width: 420px;
+  }
+
+  .catalog-toast {
+    left: 20px;
+    right: 20px;
+    max-width: none;
   }
 }
