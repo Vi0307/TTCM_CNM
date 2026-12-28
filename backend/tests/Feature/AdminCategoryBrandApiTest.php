@@ -1,0 +1,301 @@
+<?php
+
+// Bộ test tự động cho API quản lý Danh mục và Thương hiệu của Admin.
+// Chạy hoàn toàn trên SQLite :memory: (cấu hình trong phpunit.xml) nên KHÔNG đụng tới dữ liệu PostgreSQL thật.
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AdminCategoryBrandApiTest extends TestCase
+{
+    private User $admin;
+    private User $normalUser;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Ép kết nối DB về SQLite trong bộ nhớ (vì container Docker có sẵn biến môi trường DB_CONNECTION=pgsql
+        // đè lên phpunit.xml), đảm bảo chạy test tuyệt đối không bao giờ đụng tới dữ liệu PostgreSQL thật.
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+            'database.connections.sqlite.foreign_key_constraints' => true,
+        ]);
+        DB::purge('pgsql');
+        DB::purge('sqlite');
+        DB::setDefaultConnection('sqlite');
+
+        // Khẳng định lại kết nối trước khi chạy migration để chắc chắn 100% không chạm PostgreSQL.
+        $this->assertSame('sqlite', DB::getDefaultConnection());
+        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+
+        // Chỉ chạy 2 migration users và catalog vì các migration chatbot dùng lệnh pgvector riêng của PostgreSQL.
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_01_01_000001_create_users_and_auth_tables.php',
+        ]);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_01_01_000002_create_catalog_tables.php',
+        ]);
+
+        // Tạo trực tiếp tài khoản test trong bộ nhớ (không sửa User.php của Hải).
+        $this->admin = User::forceCreate([
+            'name' => 'Admin Test',
+            'email' => 'admin@test.local',
+            'password' => bcrypt('password'),
+            'role' => UserRole::Admin->value,
+        ]);
+
+        $this->normalUser = User::forceCreate([
+            'name' => 'Khach Test',
+            'email' => 'user@test.local',
+            'password' => bcrypt('password'),
+            'role' => UserRole::User->value,
+        ]);
+    }
+
+    public function test_unauthenticated_and_non_admin_requests_are_blocked(): void
+    {
+        $this->getJson('/api/admin/categories')->assertStatus(401);
+        $this->getJson('/api/admin/brands')->assertStatus(401);
+
+        $this->actingAs($this->normalUser, 'sanctum')
+            ->getJson('/api/admin/categories')
+            ->assertStatus(403);
+
+        $this->actingAs($this->normalUser, 'sanctum')
+            ->postJson('/api/admin/brands', ['name' => 'Giant'])
+            ->assertStatus(403);
+    }
+
+    public function test_admin_can_crud_category_with_auto_slug_and_active_toggle(): void
+    {
+        // Thêm danh mục "Mũ bảo hiểm" là phụ kiện -> tự tạo slug tiếng Việt
+        $createResponse = $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/categories', [
+                'name' => 'Mũ bảo hiểm',
+                'type' => 'accessory',
+            ]);
+
+        $createResponse
+            ->assertStatus(201)
+            ->assertJsonPath('data.name', 'Mũ bảo hiểm')
+            ->assertJsonPath('data.slug', 'mu-bao-hiem')
+            ->assertJsonPath('data.type', 'accessory')
+            ->assertJsonPath('data.is_active', true);
+
+        $categoryId = $createResponse->json('data.id');
+
+        // Xem danh sách có lọc theo loại và từ khóa
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/categories?type=accessory&search=mũ')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.slug', 'mu-bao-hiem');
+
+        // Sửa tên và ẩn danh mục -> slug tự cập nhật theo tên mới
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/admin/categories/{$categoryId}", [
+                'name' => 'Mũ bảo hiểm thể thao',
+                'type' => 'accessory',
+                'is_active' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'mu-bao-hiem-the-thao')
+            ->assertJsonPath('data.is_active', false);
+
+        // Xóa khi chưa có sản phẩm
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/admin/categories/{$categoryId}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('categories', ['id' => $categoryId]);
+    }
+
+    public function test_category_rejects_duplicate_slug(): void
+    {
+        Category::create([
+            'name' => 'Xe đạp đua',
+            'slug' => 'xe-dap-dua',
+            'type' => 'bicycle',
+            'is_active' => true,
+        ]);
+
+        // Tạo mới bị trùng slug tự sinh
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/categories', [
+                'name' => 'Xe đạp đua',
+                'type' => 'bicycle',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['slug']);
+
+        // Sửa danh mục khác thành slug bị trùng
+        $other = Category::create([
+            'name' => 'Xe đạp gấp',
+            'slug' => 'xe-dap-gap',
+            'type' => 'bicycle',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/admin/categories/{$other->id}", [
+                'name' => 'Xe đạp gấp',
+                'slug' => 'xe-dap-dua',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['slug']);
+    }
+
+    public function test_cannot_delete_category_that_still_has_products(): void
+    {
+        $category = Category::create([
+            'name' => 'Xe đạp địa hình',
+            'slug' => 'xe-dap-dia-hinh',
+            'type' => 'bicycle',
+            'is_active' => true,
+        ]);
+
+        $brand = Brand::create([
+            'name' => 'Merida',
+            'slug' => 'merida',
+        ]);
+
+        DB::table('products')->insert([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'Merida Warrior 300',
+            'slug' => 'merida-warrior-300',
+            'price' => 7500000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/admin/categories/{$category->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('categories', ['id' => $category->id]);
+    }
+
+    public function test_admin_can_crud_brand_and_upload_replace_delete_logo(): void
+    {
+        Storage::fake('public');
+
+        $pngFile = $this->makeFakePngFile('giant-logo.png');
+
+        // Tạo thương hiệu kèm tải ảnh logo thật (PNG 1x1 hợp lệ, không cần extension GD)
+        $createResponse = $this->actingAs($this->admin, 'sanctum')
+            ->post('/api/admin/brands', [
+                'name' => 'Giant',
+                'logo' => $pngFile,
+            ], ['Accept' => 'application/json']);
+
+        $createResponse
+            ->assertStatus(201)
+            ->assertJsonPath('data.name', 'Giant')
+            ->assertJsonPath('data.slug', 'giant');
+
+        $brandId = $createResponse->json('data.id');
+        $firstLogo = $createResponse->json('data.logo');
+        $this->assertStringStartsWith('/storage/brands/', $firstLogo);
+        Storage::disk('public')->assertExists(substr($firstLogo, strlen('/storage/')));
+
+        // Cập nhật tên và thay logo mới bằng POST + _method=PUT (cách React gửi FormData khi sửa)
+        $newPngFile = $this->makeFakePngFile('giant-new.png');
+        $updateResponse = $this->actingAs($this->admin, 'sanctum')
+            ->post("/api/admin/brands/{$brandId}", [
+                '_method' => 'PUT',
+                'name' => 'Giant Pro',
+                'logo' => $newPngFile,
+            ], ['Accept' => 'application/json']);
+
+        $updateResponse
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Giant Pro')
+            ->assertJsonPath('data.slug', 'giant-pro');
+
+        $secondLogo = $updateResponse->json('data.logo');
+        $this->assertNotSame($firstLogo, $secondLogo);
+        Storage::disk('public')->assertMissing(substr($firstLogo, strlen('/storage/')));
+        Storage::disk('public')->assertExists(substr($secondLogo, strlen('/storage/')));
+
+        // Xóa thương hiệu -> tự dọn luôn file logo trên ổ đĩa public
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/admin/brands/{$brandId}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('brands', ['id' => $brandId]);
+        Storage::disk('public')->assertMissing(substr($secondLogo, strlen('/storage/')));
+    }
+
+    public function test_brand_rejects_duplicate_slug_invalid_logo_and_delete_when_in_use(): void
+    {
+        Storage::fake('public');
+
+        $brand = Brand::create([
+            'name' => 'Trek',
+            'slug' => 'trek',
+        ]);
+
+        // Trùng slug
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/brands', [
+                'name' => 'Trek',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['slug']);
+
+        // Tải file không phải ảnh
+        $fakeTextFile = UploadedFile::fake()->createWithContent('not-image.txt', 'hello world');
+        $this->actingAs($this->admin, 'sanctum')
+            ->post('/api/admin/brands', [
+                'name' => 'Specialized',
+                'logo' => $fakeTextFile,
+            ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['logo']);
+
+        // Không cho xóa khi còn sản phẩm
+        $category = Category::create([
+            'name' => 'Xe đạp đua',
+            'slug' => 'xe-dap-dua',
+            'type' => 'bicycle',
+            'is_active' => true,
+        ]);
+
+        DB::table('products')->insert([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'Trek Domane',
+            'slug' => 'trek-domane',
+            'price' => 19500000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/admin/brands/{$brand->id}")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('brands', ['id' => $brand->id]);
+    }
+
+    private function makeFakePngFile(string $filename): UploadedFile
+    {
+        // Dữ liệu nhị phân hợp lệ của ảnh PNG 1x1 pixel để pass kiểm tra MIME mà không cần PHP GD.
+        $pngBinary = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+        );
+
+        return UploadedFile::fake()->createWithContent($filename, $pngBinary);
+    }
+}
