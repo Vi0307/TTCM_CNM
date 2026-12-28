@@ -1,6 +1,8 @@
+// Thanh menu bên trái của khu vực quản trị, khớp thứ tự 10 mục và 2 liên kết dưới cùng theo Figma (node 1:5736).
 import { Link, NavLink } from 'react-router-dom';
 
 const ADMIN_MENU_ITEMS = [
+  // end: true để mục "Tổng quan" chỉ sáng khi đúng /admin, không sáng nhầm ở các trang con /admin/*
   { label: 'Tổng quan', to: '/admin', end: true },
   { label: 'Sản phẩm', to: '/admin/products' },
   { label: 'Danh mục và hãng', to: '/admin/categories-brands' },
