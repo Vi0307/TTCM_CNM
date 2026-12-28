@@ -1,3 +1,4 @@
+// Khung giao diện dùng chung cho mọi trang quản trị: gồm sidebar bên trái, thanh menu mobile và vùng nội dung chính.
 import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import AdminSidebar from '../components/admin/AdminSidebar.jsx';
@@ -62,6 +63,7 @@ function AdminLayout() {
               </button>
             </div>
           )}
+          {/* <Outlet /> tự động hiển thị trang con tương ứng với đường dẫn /admin/* hiện tại */}
           <Outlet />
         </div>
       </main>

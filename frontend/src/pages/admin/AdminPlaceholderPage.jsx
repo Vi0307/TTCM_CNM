@@ -1,3 +1,4 @@
+// Trang giữ chỗ tạm thời cho các mục quản trị chưa xây dựng, giúp bấm thử điều hướng /admin/* luôn có tiêu đề rõ ràng.
 import { Link } from 'react-router-dom';
 import AdminPageHeader from '../../components/admin/AdminPageHeader.jsx';
 

@@ -1,3 +1,5 @@
+/* Bảng màu (biến CSS), font Archivo và bố cục khung trang quản trị bám theo Figma (node 1:5736 và 1:3145). */
+/* Nạp font Archivo trực tiếp ở đây để không cần sửa file dùng chung index.html */
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap');
 
 :root {
@@ -58,7 +60,7 @@ body {
   display: none;
 }
 
-/* Sidebar bên trái */
+/* Sidebar bên trái (giữ cố định theo chiều cao màn hình khi vùng nội dung cuộn xuống) */
 .admin-sidebar {
   width: var(--admin-sidebar-width);
   flex-shrink: 0;
@@ -165,7 +167,7 @@ body {
   border-radius: 2px;
 }
 
-/* Vùng nội dung chính */
+/* Vùng nội dung chính (min-width: 0 để tránh bị tràn ngang khi bên trong có bảng dữ liệu rộng) */
 .admin-main {
   flex: 1;
   min-width: 0;

@@ -1,3 +1,4 @@
+// Thanh tiêu đề dùng chung ở đầu mỗi trang quản trị (tiêu đề lớn, chú thích hoặc nút bên phải và đường kẻ ngang đậm theo Figma 1:3145).
 function AdminPageHeader({ title, subtitle, actions }) {
   return (
     <header className="admin-page-header">

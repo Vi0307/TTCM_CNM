@@ -1,3 +1,4 @@
+// Khai báo toàn bộ đường dẫn (route) của ứng dụng: trang bán hàng (/) và khu vực quản trị (/admin/*).
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import AdminLayout from '../layouts/AdminLayout.jsx';
 import AdminPlaceholderPage from '../pages/admin/AdminPlaceholderPage.jsx';
@@ -24,6 +25,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<StorefrontHomePlaceholder />} />
 
+      {/* Route lồng nhau giúp giữ cố định khung AdminLayout (sidebar) khi chuyển giữa các trang con */}
       <Route path="/admin" element={<AdminLayout />}>
         <Route
           index
@@ -55,6 +57,7 @@ function AppRoutes() {
             />
           }
         />
+        {/* Chuyển hướng đường dẫn ngắn về trang gộp Danh mục và hãng theo thiết kế Figma */}
         <Route
           path="categories"
           element={<Navigate to="/admin/categories-brands" replace />}
@@ -133,6 +136,7 @@ function AppRoutes() {
             />
           }
         />
+        {/* Bắt các đường dẫn /admin/* không tồn tại để hiện trang 404 ngay trong khung admin */}
         <Route
           path="*"
           element={
