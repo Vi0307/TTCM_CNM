@@ -1,0 +1,345 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap');
+
+:root {
+  --admin-bg-page: #ffffff;
+  --admin-bg-subtle: #f8fafc;
+  --admin-bg-sidebar: #121a26;
+  --admin-bg-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --admin-primary: #1440e0;
+  --admin-primary-hover: #0f34ba;
+  --admin-text-primary: #121a26;
+  --admin-text-secondary: #566273;
+  --admin-text-sidebar: #ffffff;
+  --admin-text-sidebar-muted: #c5cfda;
+  --admin-border-strong: #121a26;
+  --admin-border-light: #d8dee5;
+  --admin-success-text: #174d34;
+  --admin-success-bg: #e6f4ec;
+  --admin-danger-text: #b42318;
+  --admin-danger-bg: #fef3f2;
+  --admin-sidebar-width: 232px;
+  --admin-font-family: 'Archivo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--admin-bg-page);
+  color: var(--admin-text-primary);
+  font-family: var(--admin-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* =========================================================
+   Khung trang quản trị (bám Figma 1:5736 và 1:3145)
+   ========================================================= */
+
+.admin-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--admin-bg-page);
+  color: var(--admin-text-primary);
+  font-family: var(--admin-font-family);
+}
+
+/* Thanh đầu trang chỉ hiện trên màn hình nhỏ */
+.admin-mobile-bar {
+  display: none;
+}
+
+.admin-sidebar-backdrop {
+  display: none;
+}
+
+/* Sidebar bên trái */
+.admin-sidebar {
+  width: var(--admin-sidebar-width);
+  flex-shrink: 0;
+  background-color: var(--admin-bg-sidebar);
+  color: var(--admin-text-sidebar);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.admin-sidebar__brand {
+  padding: 30px 28px 0;
+}
+
+.admin-sidebar__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--admin-text-sidebar);
+}
+
+.admin-sidebar__subtitle {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--admin-text-sidebar-muted);
+}
+
+.admin-sidebar__nav {
+  margin-top: 32px;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-sidebar__link {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--admin-text-sidebar);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-sidebar__link:hover {
+  background-color: var(--admin-bg-sidebar-hover);
+}
+
+.admin-sidebar__link:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.admin-sidebar__link--active,
+.admin-sidebar__link--active:hover {
+  background-color: var(--admin-primary);
+  color: var(--admin-text-sidebar);
+}
+
+.admin-sidebar__footer {
+  margin-top: auto;
+  padding: 28px 28px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.admin-sidebar__footer-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--admin-text-sidebar-muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.admin-sidebar__footer-link:hover {
+  color: var(--admin-text-sidebar);
+}
+
+.admin-sidebar__footer-link:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* Vùng nội dung chính */
+.admin-main {
+  flex: 1;
+  min-width: 0;
+  background-color: var(--admin-bg-page);
+  padding: 32px 32px 48px;
+}
+
+.admin-main__inner {
+  width: 100%;
+  max-width: 1200px;
+}
+
+/* Thông báo nội bộ nhỏ (ví dụ khi bấm Đăng xuất lúc chưa ghép auth) */
+.admin-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  border: 1px solid var(--admin-border-light);
+  border-radius: 6px;
+  background-color: var(--admin-bg-subtle);
+  color: var(--admin-text-primary);
+  font-size: 14px;
+}
+
+.admin-notice__close {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--admin-primary);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.admin-notice__close:hover {
+  background-color: rgba(20, 64, 224, 0.08);
+}
+
+/* Tiêu đề trang quản trị (bám Figma 1:3145) */
+.admin-page-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  margin-bottom: 24px;
+  border-bottom: 2px solid var(--admin-border-strong);
+}
+
+.admin-page-header__title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--admin-text-primary);
+}
+
+.admin-page-header__meta {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--admin-text-secondary);
+}
+
+.admin-page-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Khối trống cho các trang chưa làm */
+.admin-placeholder-box {
+  border: 1px dashed var(--admin-border-light);
+  border-radius: 8px;
+  padding: 36px 28px;
+  background-color: var(--admin-bg-subtle);
+}
+
+.admin-placeholder-box__title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--admin-text-primary);
+}
+
+.admin-placeholder-box__desc {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--admin-text-secondary);
+}
+
+.admin-placeholder-box__link {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--admin-primary);
+  text-decoration: none;
+}
+
+.admin-placeholder-box__link:hover {
+  text-decoration: underline;
+}
+
+/* Responsive cho màn hình nhỏ (<= 900px) */
+@media (max-width: 900px) {
+  .admin-shell {
+    flex-direction: column;
+  }
+
+  .admin-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    background-color: var(--admin-bg-sidebar);
+    color: var(--admin-text-sidebar);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .admin-mobile-bar__brand {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--admin-text-sidebar);
+  }
+
+  .admin-mobile-bar__toggle {
+    background-color: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--admin-text-sidebar);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .admin-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .admin-sidebar--open {
+    transform: translateX(0);
+  }
+
+  .admin-sidebar-backdrop--open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(18, 26, 38, 0.45);
+    z-index: 40;
+  }
+
+  .admin-main {
+    padding: 24px 20px 40px;
+  }
+
+  .admin-page-header__title {
+    font-size: 24px;
+  }
+}
