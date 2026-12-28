@@ -1,0 +1,508 @@
+/* Kiểu dáng cho trang Danh mục và hãng bám theo Figma node 1:3704, dùng CSS thuần đồng bộ với AdminLayout.css. */
+
+.catalog-page__title {
+  margin: 0 0 24px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--admin-text-primary);
+}
+
+/* Thanh chuyển tab Danh mục / Hãng */
+.catalog-tabs {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  border-bottom: 1px solid var(--admin-border-light);
+  margin-bottom: 24px;
+}
+
+.catalog-tabs__btn {
+  position: relative;
+  background: none;
+  border: none;
+  padding: 0 0 12px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--admin-text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.catalog-tabs__btn:hover {
+  color: var(--admin-text-primary);
+}
+
+.catalog-tabs__btn--active {
+  color: var(--admin-text-primary);
+}
+
+.catalog-tabs__btn--active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background-color: var(--admin-primary);
+}
+
+/* Thông báo trạng thái (lỗi / thành công) */
+.catalog-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.catalog-alert--error {
+  background-color: var(--admin-danger-bg);
+  color: var(--admin-danger-text);
+  border: 1px solid #fecdca;
+}
+
+.catalog-alert--success {
+  background-color: #ddf1e6;
+  color: #174d34;
+  border: 1px solid #a6dfc1;
+}
+
+.catalog-alert__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.catalog-alert__btn {
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Bố cục 2 cột: bảng bên trái + form bên phải (theo Figma 1:3704) */
+.catalog-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 32px;
+  align-items: start;
+}
+
+/* Bảng dữ liệu */
+.catalog-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-top: 2px solid var(--admin-border-strong);
+}
+
+.catalog-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.catalog-table th {
+  padding: 14px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--admin-text-secondary);
+  border-bottom: 1px solid var(--admin-border-light);
+  white-space: nowrap;
+}
+
+.catalog-table td {
+  padding: 16px 12px;
+  font-size: 16px;
+  color: var(--admin-text-primary);
+  border-bottom: 1px solid var(--admin-border-light);
+  vertical-align: middle;
+}
+
+.catalog-table th:first-child,
+.catalog-table td:first-child {
+  padding-left: 0;
+}
+
+.catalog-table th:last-child,
+.catalog-table td:last-child {
+  padding-right: 0;
+}
+
+.catalog-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.catalog-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.catalog-table tbody tr.catalog-table__row--editing {
+  background-color: #eef3ff;
+}
+
+.catalog-table__name {
+  font-weight: 700;
+  color: var(--admin-text-primary);
+}
+
+.catalog-table__slug {
+  color: var(--admin-text-primary);
+  word-break: break-word;
+}
+
+.catalog-table__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-table__actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.catalog-action-btn {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  margin-left: 16px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--admin-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+
+.catalog-action-btn:first-child {
+  margin-left: 0;
+}
+
+.catalog-action-btn:hover {
+  color: var(--admin-primary-hover);
+}
+
+/* Nhãn trạng thái theo đúng màu Figma 1:3704 */
+.catalog-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.catalog-badge--active {
+  background-color: #ddf1e6;
+  color: #174d34;
+}
+
+.catalog-badge--hidden {
+  background-color: #e3e8ed;
+  color: #434e5c;
+}
+
+/* Ô hiển thị logo hãng trong bảng */
+.brand-logo-cell {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  background-color: #eff2f5;
+  border: 1px solid var(--admin-border-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--admin-text-secondary);
+}
+
+.brand-logo-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Trạng thái đang tải và danh sách rỗng */
+.catalog-state-box {
+  padding: 36px 16px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--admin-text-secondary);
+  border-bottom: 1px solid var(--admin-border-light);
+}
+
+/* Khối form bên phải (đúng nền #EFF2F5 của Figma 1:3704) */
+.catalog-form-card {
+  background-color: #eff2f5;
+  border-radius: 6px;
+  padding: 24px;
+}
+
+.catalog-form-card__title {
+  margin: 0 0 20px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--admin-text-primary);
+}
+
+.catalog-field {
+  margin-bottom: 18px;
+}
+
+.catalog-field__label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--admin-text-primary);
+}
+
+.catalog-field__input,
+.catalog-field__select {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  background-color: #ffffff;
+  border: 1px solid #8a96a5;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--admin-text-primary);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.catalog-field__input::placeholder {
+  color: #5e6875;
+}
+
+.catalog-field__input:focus,
+.catalog-field__select:focus {
+  border-color: var(--admin-primary);
+  box-shadow: 0 0 0 3px rgba(20, 64, 224, 0.14);
+}
+
+.catalog-field__input--error,
+.catalog-field__select--error {
+  border-color: var(--admin-danger-text);
+}
+
+.catalog-field__hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--admin-text-secondary);
+}
+
+.catalog-field__error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-danger-text);
+}
+
+.catalog-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  color: var(--admin-text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.catalog-checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--admin-primary);
+  cursor: pointer;
+}
+
+/* Khu vực chọn & xem trước logo */
+.catalog-file-input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--admin-text-primary);
+}
+
+.catalog-logo-preview {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  background-color: #ffffff;
+  border: 1px solid var(--admin-border-light);
+  border-radius: 6px;
+}
+
+.catalog-logo-preview__img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 4px;
+  background-color: #f8fafc;
+}
+
+.catalog-logo-preview__meta {
+  min-width: 0;
+  font-size: 13px;
+  color: var(--admin-text-secondary);
+}
+
+.catalog-logo-preview__remove {
+  margin-top: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--admin-danger-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Nút bấm dùng chung cho form & hộp thoại */
+.catalog-form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.admin-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.admin-btn--primary {
+  background-color: var(--admin-primary);
+  color: #ffffff;
+}
+
+.admin-btn--primary:hover:not(:disabled) {
+  background-color: var(--admin-primary-hover);
+}
+
+.admin-btn--secondary {
+  background-color: #ffffff;
+  color: var(--admin-text-primary);
+  border-color: #8a96a5;
+}
+
+.admin-btn--secondary:hover:not(:disabled) {
+  background-color: #f8fafc;
+}
+
+.admin-btn--danger {
+  background-color: var(--admin-danger-text);
+  color: #ffffff;
+}
+
+.admin-btn--danger:hover:not(:disabled) {
+  background-color: #912018;
+}
+
+/* Hộp thoại xác nhận xóa */
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(18, 26, 38, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
+
+.admin-modal {
+  width: 100%;
+  max-width: 440px;
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 20px 45px rgba(18, 26, 38, 0.22);
+}
+
+.admin-modal__title {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--admin-text-primary);
+}
+
+.admin-modal__message {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--admin-text-secondary);
+}
+
+.admin-modal__warning {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: var(--admin-danger-bg);
+  color: var(--admin-danger-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.admin-modal__actions {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.admin-modal__actions .admin-btn {
+  height: 42px;
+  font-size: 15px;
+}
+
+@media (max-width: 1080px) {
+  .catalog-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-form-card {
+    max-width: 460px;
+  }
+}
