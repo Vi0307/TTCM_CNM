@@ -2,6 +2,7 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import AdminLayout from '../layouts/AdminLayout.jsx';
 import AdminPlaceholderPage from '../pages/admin/AdminPlaceholderPage.jsx';
+import CategoriesBrandsPage from '../pages/admin/CategoriesBrandsPage.jsx';
 
 function StorefrontHomePlaceholder() {
   return (
@@ -47,16 +48,7 @@ function AppRoutes() {
             />
           }
         />
-        <Route
-          path="categories-brands"
-          element={
-            <AdminPlaceholderPage
-              title="Danh mục và hãng"
-              subtitle="Kế hoạch ngày 28/12"
-              description="Trang quản lý danh mục xe đạp/phụ kiện và thương hiệu (kèm logo) sẽ được xây dựng ở bước B3."
-            />
-          }
-        />
+        <Route path="categories-brands" element={<CategoriesBrandsPage />} />
         {/* Chuyển hướng đường dẫn ngắn về trang gộp Danh mục và hãng theo thiết kế Figma */}
         <Route
           path="categories"
