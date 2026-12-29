@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { fetchNavigationData } from '../api/homeApi.js';
 import ChatbotWidget from '../components/chatbot/ChatbotWidget.jsx';
+import { useCartStore } from '../stores/cartStore.js';
 import './UserLayout.css';
 
 function UserLayout() {
@@ -16,6 +17,9 @@ function UserLayout() {
   const accountMenuRef = useRef(null);
   const navRef = useRef(null);
   const navigate = useNavigate();
+  const cartTotalCount = useCartStore((state) =>
+    state.items.reduce((sum, item) => sum + item.quantity, 0)
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -366,7 +370,7 @@ function UserLayout() {
             <Link
               to="/cart"
               className="shop-icon-btn shop-cart-link"
-              aria-label="Giỏ hàng"
+              aria-label={`Giỏ hàng (${cartTotalCount} sản phẩm)`}
             >
               <svg
                 width="20"
@@ -383,6 +387,9 @@ function UserLayout() {
                 <circle cx="19" cy="21" r="1" />
                 <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
               </svg>
+              {cartTotalCount > 0 && (
+                <span className="shop-cart-badge">{cartTotalCount}</span>
+              )}
             </Link>
 
             <button

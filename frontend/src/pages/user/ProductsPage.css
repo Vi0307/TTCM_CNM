@@ -252,6 +252,52 @@
   font-weight: 600;
 }
 
+.catalog-card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.catalog-card-actions {
+  margin-block-start: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.catalog-add-cart-btn {
+  inline-size: 100%;
+  block-size: 38px;
+  border: 1px solid var(--shop-primary);
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: var(--shop-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.catalog-add-cart-btn:hover:not(:disabled) {
+  background-color: var(--shop-primary);
+  color: #ffffff;
+}
+
+.catalog-add-cart-btn:disabled {
+  border-color: var(--shop-border-light);
+  color: #9aa5b4;
+  cursor: not-allowed;
+}
+
+.catalog-view-cart-link {
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--shop-primary);
+  text-decoration: underline;
+}
+
 .products-empty {
   padding: 3rem 1.5rem;
   border: 1px dashed var(--shop-border-light);

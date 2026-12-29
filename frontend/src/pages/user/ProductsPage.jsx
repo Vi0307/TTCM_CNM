@@ -4,6 +4,7 @@ import {
   AccessorySvg,
   BikeSvg,
 } from '../../components/product/BikeIllustrations.jsx';
+import { useCartStore } from '../../stores/cartStore.js';
 import './ProductsPage.css';
 
 const BICYCLE_CATEGORIES = [
@@ -312,6 +313,8 @@ function ProductsPage() {
   const [selectedPrices, setSelectedPrices] = useState([]);
   const [selectedBrands, setSelectedBrands] = useState([]);
   const [sortBy, setSortBy] = useState('newest');
+  const [addedId, setAddedId] = useState(null);
+  const addItem = useCartStore((state) => state.addItem);
 
   const searchKeyword = (searchParams.get('q') || '').trim().toLowerCase();
 
@@ -547,43 +550,93 @@ function ProductsPage() {
                 const stockInfo = getStockLabel(item.stock);
 
                 return (
-                  <Link
+                  <article
                     key={item.id}
-                    to={`/products/${item.slug}`}
                     className={`catalog-card ${
                       item.stock <= 0 ? 'is-out-of-stock' : ''
                     }`}
                   >
-                    <div className="catalog-thumb">
-                      {item.type === 'bicycle' ? (
-                        <BikeSvg
-                          variant={item.variant}
-                          frameColor={item.color}
-                          className="catalog-svg"
-                        />
-                      ) : (
-                        <AccessorySvg
-                          type={item.accessoryType}
-                          className="catalog-svg"
-                        />
-                      )}
-                    </div>
-                    <p className="catalog-brand">{item.brand}</p>
-                    <h2 className="catalog-name">{item.name}</h2>
-                    <div className="catalog-price-row">
-                      <span className="catalog-price">
-                        {formatVnd(displayPrice)}
-                      </span>
-                      {hasSale && (
-                        <span className="catalog-old-price">
-                          {formatVnd(item.price)}
+                    <Link
+                      to={`/products/${item.slug}`}
+                      className="catalog-card-link"
+                    >
+                      <div className="catalog-thumb">
+                        {item.type === 'bicycle' ? (
+                          <BikeSvg
+                            variant={item.variant}
+                            frameColor={item.color}
+                            className="catalog-svg"
+                          />
+                        ) : (
+                          <AccessorySvg
+                            type={item.accessoryType}
+                            className="catalog-svg"
+                          />
+                        )}
+                      </div>
+                      <p className="catalog-brand">{item.brand}</p>
+                      <h2 className="catalog-name">{item.name}</h2>
+                      <div className="catalog-price-row">
+                        <span className="catalog-price">
+                          {formatVnd(displayPrice)}
                         </span>
+                        {hasSale && (
+                          <span className="catalog-old-price">
+                            {formatVnd(item.price)}
+                          </span>
+                        )}
+                      </div>
+                      <p className={`catalog-stock ${stockInfo.className}`}>
+                        {stockInfo.text}
+                      </p>
+                    </Link>
+
+                    <div className="catalog-card-actions">
+                      <button
+                        type="button"
+                        className="catalog-add-cart-btn"
+                        disabled={item.stock <= 0}
+                        onClick={() => {
+                          addItem({
+                            product_variant_id: item.id * 100 + 1,
+                            quantity: 1,
+                            product: {
+                              id: item.id,
+                              name: item.name,
+                              slug: item.slug,
+                              price: item.price,
+                              sale_price: item.salePrice,
+                              category_type: item.type,
+                              illustration:
+                                item.type === 'bicycle'
+                                  ? item.variant
+                                  : item.accessoryType,
+                              frame_color: item.color || '#1440e0',
+                              image_url: null,
+                            },
+                            variant: {
+                              id: item.id * 100 + 1,
+                              size: 'M',
+                              color: item.type === 'bicycle' ? 'tiêu chuẩn' : 'tiêu chuẩn',
+                              stock: item.stock,
+                            },
+                          });
+                          setAddedId(item.id);
+                        }}
+                      >
+                        {item.stock <= 0
+                          ? 'Hết hàng'
+                          : addedId === item.id
+                            ? 'Đã thêm vào giỏ ✓'
+                            : 'Thêm vào giỏ'}
+                      </button>
+                      {addedId === item.id && (
+                        <Link to="/cart" className="catalog-view-cart-link">
+                          Xem giỏ hàng
+                        </Link>
                       )}
                     </div>
-                    <p className={`catalog-stock ${stockInfo.className}`}>
-                      {stockInfo.text}
-                    </p>
-                  </Link>
+                  </article>
                 );
               })}
             </div>

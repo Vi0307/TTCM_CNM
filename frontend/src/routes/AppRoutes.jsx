@@ -5,6 +5,7 @@ import UserLayout from '../layouts/UserLayout.jsx';
 import AdminPlaceholderPage from '../pages/admin/AdminPlaceholderPage.jsx';
 import CategoriesBrandsPage from '../pages/admin/CategoriesBrandsPage.jsx';
 import HomePage from '../pages/user/HomePage.jsx';
+import CartPage from '../pages/user/CartPage.jsx';
 import UserProductsPage from '../pages/user/ProductsPage.jsx';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
@@ -38,6 +39,7 @@ function AppRoutes() {
       <Route element={<UserLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<UserProductsPage />} />
+        <Route path="/products/:slug" element={<UserProductsPage />} />
         <Route path="/accessories" element={<UserProductsPage />} />
         <Route
           path="/orders"
@@ -48,15 +50,7 @@ function AppRoutes() {
             />
           }
         />
-        <Route
-          path="/cart"
-          element={
-            <UserPlaceholderPage
-              title="Giỏ hàng"
-              description="Trang giỏ hàng và thanh toán Stripe đang được hoàn thiện."
-            />
-          }
-        />
+        <Route path="/cart" element={<CartPage />} />
         <Route
           path="/login"
           element={
