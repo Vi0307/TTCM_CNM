@@ -113,26 +113,47 @@ class AuthController extends Controller
         $frontendUrl = rtrim(config('services.frontend_url'), '/');
         $resetUrl = "{$frontendUrl}/reset-password?token={$plainToken}&email=" . urlencode($user->email);
 
-        try {
-            Mail::raw(
-                "Nhấn vào liên kết sau để đặt lại mật khẩu (hết hạn sau 30 phút):\n{$resetUrl}",
-                function ($message) use ($user) {
-                    $message->to($user->email)->subject('Đặt lại mật khẩu - Bicycle Shop');
-                }
-            );
-        } catch (\Throwable $e) {
-            // Bỏ qua lỗi gửi mail nếu chưa cấu hình SMTP trong môi trường local
+        $htmlBody = "
+            <div style=\"font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 8px;\">
+                <h2 style=\"color: #111827;\">Đặt lại mật khẩu - Shop Xe Đạp</h2>
+                <p style=\"color: #374151; line-height: 1.6;\">Xin chào <strong>{$user->name}</strong>,</p>
+                <p style=\"color: #374151; line-height: 1.6;\">Bạn vừa yêu cầu đặt lại mật khẩu. Nhấn vào nút bên dưới để tiếp tục (liên kết có hiệu lực trong 30 phút):</p>
+                <p style=\"margin: 24px 0;\">
+                    <a href=\"{$resetUrl}\" style=\"background-color: #1239E6; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;\">
+                        Đặt lại mật khẩu
+                    </a>
+                </p>
+                <p style=\"color: #6b7280; font-size: 13px; word-break: break-all;\">Hoặc copy đường dẫn sau vào trình duyệt:<br>{$resetUrl}</p>
+            </div>
+        ";
+
+        Mail::html($htmlBody, function ($message) use ($user) {
+            $message->to($user->email)->subject('Đặt lại mật khẩu - Shop Xe Đạp');
+        });
+
+        return response()->json([
+            'message' => 'Liên kết đặt lại mật khẩu đã được gửi qua email. Vui lòng kiểm tra hộp thư của bạn.',
+        ]);
+    }
+
+    public function verifyResetToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'string', 'email'],
+        ]);
+
+        $tokenHash = hash('sha256', $validated['token']);
+        $cachedEmail = Cache::get("pwd_reset:{$tokenHash}");
+
+        if (! $cachedEmail || $cachedEmail !== $validated['email']) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
+            ], 422);
         }
 
-        $response = [
-            'message' => 'Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi.',
-        ];
-
-        if (config('app.debug')) {
-            $response['debug_reset_url'] = $resetUrl;
-        }
-
-        return response()->json($response);
+        return response()->json(['valid' => true]);
     }
 
     public function resetPassword(Request $request): JsonResponse

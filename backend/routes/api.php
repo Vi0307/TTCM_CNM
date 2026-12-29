@@ -19,6 +19,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::get('/verify-reset-token', [AuthController::class, 'verifyResetToken']);
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
     Route::get('/social/{provider}/redirect', [AuthController::class, 'socialRedirect']);
