@@ -1,0 +1,497 @@
+<?php
+
+// Bộ test tự động cho API quản lý Sản phẩm, Biến thể và Ảnh của Admin.
+// Ép chạy 100% trên SQLite :memory: nên tuyệt đối KHÔNG đụng tới dữ liệu PostgreSQL đang dùng.
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AdminProductApiTest extends TestCase
+{
+    private User $admin;
+    private User $normalUser;
+    private Category $bikeCategory;
+    private Category $accessoryCategory;
+    private Brand $brandMerida;
+    private Brand $brandCalli;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Ép kết nối DB về SQLite trong bộ nhớ (tránh biến môi trường Docker DB_CONNECTION=pgsql đè phpunit.xml).
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite.database' => ':memory:',
+            'database.connections.sqlite.foreign_key_constraints' => true,
+        ]);
+        DB::purge('pgsql');
+        DB::purge('sqlite');
+        DB::setDefaultConnection('sqlite');
+
+        $this->assertSame('sqlite', DB::getDefaultConnection());
+        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+
+        // Chạy 2 migration chuẩn tương thích SQLite; bảng carts/cart_items/orders/order_items tạo riêng bên dưới
+        // vì migration commerce có câu ALTER TABLE ADD CONSTRAINT CHECK không hỗ trợ trên SQLite.
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_01_01_000001_create_users_and_auth_tables.php',
+        ]);
+        $this->artisan('migrate', [
+            '--path' => 'database/migrations/2026_01_01_000002_create_catalog_tables.php',
+        ]);
+
+        $this->createMinimalOrderAndCartTables();
+
+        $this->admin = User::forceCreate([
+            'name' => 'Admin Test',
+            'email' => 'admin-product@test.local',
+            'password' => bcrypt('password'),
+            'role' => UserRole::Admin->value,
+        ]);
+
+        $this->normalUser = User::forceCreate([
+            'name' => 'Khach Test',
+            'email' => 'user-product@test.local',
+            'password' => bcrypt('password'),
+            'role' => UserRole::User->value,
+        ]);
+
+        $this->bikeCategory = Category::create([
+            'name' => 'Xe đạp đua',
+            'slug' => 'xe-dap-dua',
+            'type' => Category::TYPE_BICYCLE,
+            'is_active' => true,
+        ]);
+
+        $this->accessoryCategory = Category::create([
+            'name' => 'Mũ bảo hiểm',
+            'slug' => 'mu-bao-hiem',
+            'type' => Category::TYPE_ACCESSORY,
+            'is_active' => true,
+        ]);
+
+        $this->brandMerida = Brand::create(['name' => 'Merida', 'slug' => 'merida']);
+        $this->brandCalli = Brand::create(['name' => 'Calli', 'slug' => 'calli']);
+    }
+
+    public function test_unauthenticated_and_non_admin_requests_are_blocked(): void
+    {
+        $this->getJson('/api/admin/products')->assertStatus(401);
+
+        $this->actingAs($this->normalUser, 'sanctum')
+            ->getJson('/api/admin/products')
+            ->assertStatus(403);
+    }
+
+    public function test_admin_can_create_bicycle_with_two_sizes_and_accessory_without_size_then_filter_and_paginate(): void
+    {
+        // 1. Tạo xe đạp có 2 size
+        $bikeResponse = $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Đạp Đua Merida Scultura',
+                'price' => 15000000,
+                'sale_price' => 13500000,
+                'description' => 'Xe đua khung nhôm nhẹ.',
+                'terrain' => 'Đường trường',
+                'specifications' => ['Khung' => 'Nhôm 6061', 'Phanh' => 'Đĩa cơ'],
+                'is_featured' => true,
+                'is_active' => true,
+                'variants' => [
+                    ['size' => 'S', 'color' => 'Đen', 'stock' => 4, 'min_height' => 155, 'max_height' => 165],
+                    ['size' => 'M', 'color' => 'Đen', 'stock' => 6, 'min_height' => 165, 'max_height' => 175],
+                ],
+            ]);
+
+        $bikeResponse
+            ->assertStatus(201)
+            ->assertJsonPath('data.slug', 'xe-dap-dua-merida-scultura')
+            ->assertJsonPath('data.total_stock', 10)
+            ->assertJsonPath('data.variants_count', 2)
+            ->assertJsonPath('data.specifications.Khung', 'Nhôm 6061');
+
+        // 2. Tạo phụ kiện không size, không màu -> phải lưu chuỗi rỗng "", không lưu null
+        $accessoryResponse = $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->accessoryCategory->id,
+                'brand_id' => $this->brandCalli->id,
+                'name' => 'Mũ Bảo Hiểm Thể Thao',
+                'price' => 450000,
+                'variants' => [
+                    ['size' => null, 'color' => null, 'stock' => 12],
+                ],
+            ]);
+
+        $accessoryResponse
+            ->assertStatus(201)
+            ->assertJsonPath('data.slug', 'mu-bao-hiem-the-thao')
+            ->assertJsonPath('data.variants.0.size', '')
+            ->assertJsonPath('data.variants.0.color', '')
+            ->assertJsonPath('data.total_stock', 12);
+
+        $accessoryId = $accessoryResponse->json('data.id');
+
+        // 3. Danh sách: tìm theo tên, lọc danh mục & hãng, phân trang
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson('/api/admin/products?per_page=1&page=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.last_page', 2);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/admin/products?category_id={$this->accessoryCategory->id}&brand_id={$this->brandCalli->id}&search=mũ")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $accessoryId);
+
+        // 4. Chi tiết sản phẩm
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson("/api/admin/products/{$accessoryId}")
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Mũ Bảo Hiểm Thể Thao')
+            ->assertJsonPath('data.category.type', 'accessory');
+    }
+
+    public function test_validation_rules_for_prices_stock_variants_and_soft_deleted_slug(): void
+    {
+        // Thiếu biến thể (0 biến thể) -> 422
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Không Biến Thể',
+                'price' => 5000000,
+                'variants' => [],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['variants']);
+
+        // Giá âm, tồn kho âm -> 422
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Giá Âm',
+                'price' => -100,
+                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => -5]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['price', 'variants.0.stock']);
+
+        // Giá giảm >= giá gốc -> 422
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Sai Giá Giảm',
+                'price' => 5000000,
+                'sale_price' => 5000000,
+                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => 2]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['sale_price']);
+
+        // Trùng cặp size + màu trong cùng 1 lần gửi -> 422
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Trùng Biến Thể',
+                'price' => 5000000,
+                'variants' => [
+                    ['size' => 'M', 'color' => 'Đen', 'stock' => 2],
+                    ['size' => 'M', 'color' => 'Đen', 'stock' => 5],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['variants.1']);
+
+        // Xóa mềm sản phẩm rồi tạo lại trùng slug -> phải chặn 422 (vì DB unique toàn bảng)
+        $created = $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Xóa Mềm',
+                'price' => 6000000,
+                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => 3]],
+            ])
+            ->assertStatus(201);
+
+        $productId = $created->json('data.id');
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/admin/products/{$productId}")
+            ->assertOk();
+
+        $this->assertSoftDeleted('products', ['id' => $productId]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Xóa Mềm',
+                'price' => 6000000,
+                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => 3]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['slug']);
+    }
+
+    public function test_variant_in_order_or_cart_is_hidden_not_deleted_and_reactivated_when_readded(): void
+    {
+        $createRes = $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'Xe Đua Test Biến Thể',
+                'price' => 9000000,
+                'variants' => [
+                    ['size' => 'S', 'color' => 'Đen', 'stock' => 5],
+                    ['size' => 'M', 'color' => 'Đỏ', 'stock' => 4],
+                    ['size' => 'L', 'color' => 'Xanh', 'stock' => 3],
+                ],
+            ])
+            ->assertStatus(201);
+
+        $productId = $createRes->json('data.id');
+        $variantS = $createRes->json('data.variants.0.id');
+        $variantM = $createRes->json('data.variants.1.id');
+        $variantL = $createRes->json('data.variants.2.id');
+
+        // Gắn biến thể S vào đơn hàng (order_items) và biến thể M vào giỏ hàng (cart_items)
+        $orderId = DB::table('orders')->insertGetId([
+            'user_id' => $this->normalUser->id,
+            'receiver_name' => 'Khách A',
+            'phone' => '0901234567',
+            'address' => 'Đà Nẵng',
+            'payment_method' => 'cod',
+            'status' => 'pending',
+            'total' => 9000000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('order_items')->insert([
+            'order_id' => $orderId,
+            'product_variant_id' => $variantS,
+            'product_name' => 'Xe Đua Test Biến Thể',
+            'size' => 'S',
+            'color' => 'Đen',
+            'price' => 9000000,
+            'quantity' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $cartId = DB::table('carts')->insertGetId([
+            'user_id' => $this->normalUser->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('cart_items')->insert([
+            'cart_id' => $cartId,
+            'product_variant_id' => $variantM,
+            'quantity' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Gửi PUT bỏ hết S, M, L và chỉ giữ lại biến thể mới XL:
+        // -> S (trong đơn) & M (trong giỏ) phải chuyển is_active = false, KHÔNG xóa;
+        // -> L (chưa dùng ở đâu) bị xóa hẳn.
+        $updateRes = $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/admin/products/{$productId}", [
+                'variants' => [
+                    ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7],
+                ],
+            ]);
+
+        $updateRes
+            ->assertOk()
+            ->assertJsonPath('data.total_stock', 7)
+            ->assertJsonPath('data.variants_count', 1);
+
+        $this->assertDatabaseHas('product_variants', ['id' => $variantS, 'is_active' => false]);
+        $this->assertDatabaseHas('product_variants', ['id' => $variantM, 'is_active' => false]);
+        $this->assertDatabaseHas('cart_items', ['product_variant_id' => $variantM]);
+        $this->assertDatabaseMissing('product_variants', ['id' => $variantL]);
+
+        // Thêm lại size S + màu Đen (không truyền id) -> phải bật lại chính biến thể S cũ (is_active = true), không tạo bản trùng
+        $reactivateRes = $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/admin/products/{$productId}", [
+                'variants' => [
+                    ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7],
+                    ['size' => 'S', 'color' => 'Đen', 'stock' => 9],
+                ],
+            ]);
+
+        $reactivateRes
+            ->assertOk()
+            ->assertJsonPath('data.total_stock', 16)
+            ->assertJsonPath('meta.reactivated_variant_ids.0', $variantS);
+
+        $this->assertDatabaseHas('product_variants', [
+            'id' => $variantS,
+            'stock' => 9,
+            'is_active' => true,
+        ]);
+
+        // Bật/tắt nhanh nổi bật và ẩn/hiện không gửi variants -> vẫn giữ nguyên biến thể
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/admin/products/{$productId}", [
+                'is_featured' => true,
+                'is_active' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.is_featured', true)
+            ->assertJsonPath('data.is_active', false)
+            ->assertJsonPath('data.total_stock', 16);
+    }
+
+    public function test_admin_can_upload_multiple_images_reorder_and_delete_external_or_uploaded_images(): void
+    {
+        Storage::fake('public');
+
+        $product = Product::create([
+            'category_id' => $this->bikeCategory->id,
+            'brand_id' => $this->brandMerida->id,
+            'name' => 'Xe Quản Lý Ảnh',
+            'slug' => 'xe-quan-ly-anh',
+            'price' => 8000000,
+            'is_active' => true,
+        ]);
+
+        // 1 ảnh link ngoài có sẵn (như dữ liệu mẫu CatalogSeeder)
+        $externalImage = ProductImage::create([
+            'product_id' => $product->id,
+            'url' => 'https://example.com/bike-sample.jpg',
+            'sort_order' => 1,
+        ]);
+
+        // Tải nhiều ảnh cùng lúc (2 ảnh PNG hợp lệ)
+        $uploadRes = $this->actingAs($this->admin, 'sanctum')
+            ->post("/api/admin/products/{$product->id}/images", [
+                'images' => [
+                    $this->makeFakePngFile('img-1.png'),
+                    $this->makeFakePngFile('img-2.png'),
+                ],
+            ], ['Accept' => 'application/json']);
+
+        $uploadRes
+            ->assertStatus(201)
+            ->assertJsonCount(2, 'data')
+            ->assertJsonCount(3, 'images')
+            ->assertJsonPath('images.0.url', 'https://example.com/bike-sample.jpg')
+            ->assertJsonPath('images.1.sort_order', 2)
+            ->assertJsonPath('images.2.sort_order', 3);
+
+        $uploadedImg1 = $uploadRes->json('data.0');
+        $uploadedImg2 = $uploadRes->json('data.1');
+        Storage::disk('public')->assertExists(substr($uploadedImg1['url'], strlen('/storage/')));
+        Storage::disk('public')->assertExists(substr($uploadedImg2['url'], strlen('/storage/')));
+
+        // Chặn file không phải ảnh và file vượt quá 2MB
+        $this->actingAs($this->admin, 'sanctum')
+            ->post("/api/admin/products/{$product->id}/images", [
+                'image' => UploadedFile::fake()->createWithContent('doc.txt', 'not image'),
+            ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['image']);
+
+        // Đổi thứ tự ảnh: đưa ảnh tải lên số 2 lên đầu (sort_order = 1)
+        $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/admin/products/{$product->id}/images", [
+                'image_ids' => [$uploadedImg2['id'], $externalImage->id, $uploadedImg1['id']],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $uploadedImg2['id'])
+            ->assertJsonPath('data.0.sort_order', 1)
+            ->assertJsonPath('data.1.id', $externalImage->id)
+            ->assertJsonPath('data.1.sort_order', 2);
+
+        // Xóa ảnh tải lên -> xóa luôn file vật lý trên disk public
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/admin/images/{$uploadedImg1['id']}")
+            ->assertOk();
+
+        Storage::disk('public')->assertMissing(substr($uploadedImg1['url'], strlen('/storage/')));
+
+        // Xóa ảnh link ngoài -> chỉ xóa dòng DB, không lỗi
+        $this->actingAs($this->admin, 'sanctum')
+            ->deleteJson("/api/admin/images/{$externalImage->id}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('product_images', ['id' => $externalImage->id]);
+        $this->assertDatabaseHas('product_images', [
+            'id' => $uploadedImg2['id'],
+            'sort_order' => 1,
+        ]);
+    }
+
+    private function createMinimalOrderAndCartTables(): void
+    {
+        Schema::create('carts', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->unique()->constrained('users')->cascadeOnDelete();
+            $table->timestamps();
+        });
+
+        Schema::create('cart_items', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('cart_id')->constrained('carts')->cascadeOnDelete();
+            $table->foreignId('product_variant_id')->constrained('product_variants')->cascadeOnDelete();
+            $table->integer('quantity')->default(1);
+            $table->timestamps();
+        });
+
+        Schema::create('orders', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
+            $table->string('receiver_name');
+            $table->string('phone', 30);
+            $table->text('address');
+            $table->text('note')->nullable();
+            $table->string('payment_method', 20);
+            $table->string('status', 20)->default('pending');
+            $table->decimal('total', 15, 2);
+            $table->timestamps();
+        });
+
+        Schema::create('order_items', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('order_id')->constrained('orders')->cascadeOnDelete();
+            $table->foreignId('product_variant_id')->constrained('product_variants')->restrictOnDelete();
+            $table->string('product_name');
+            $table->string('size', 50)->default('');
+            $table->string('color', 50)->default('');
+            $table->decimal('price', 15, 2);
+            $table->integer('quantity');
+            $table->timestamps();
+        });
+    }
+
+    private function makeFakePngFile(string $filename): UploadedFile
+    {
+        $pngBinary = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+        );
+
+        return UploadedFile::fake()->createWithContent($filename, $pngBinary);
+    }
+}
