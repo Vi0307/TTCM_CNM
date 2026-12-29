@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAuthStore from '../../stores/useAuthStore';
+import { authApi } from '../../api/auth';
+import AuthLayout from '../../components/common/AuthLayout';
+
+const labelStyle = { display: 'block', fontSize: 14, fontWeight: 600, marginBottom: 6, color: '#111827' };
+const inputStyle = { width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 15, boxSizing: 'border-box', outline: 'none' };
+const primaryBtnStyle = { width: '100%', padding: '11px 16px', borderRadius: 8, border: 'none', backgroundColor: '#1239E6', color: '#ffffff', fontSize: 15, fontWeight: 600, cursor: 'pointer' };
+const socialBtnStyle = { flex: 1, padding: '10px 12px', borderRadius: 8, border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#111827', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -11,8 +18,6 @@ export default function RegisterPage() {
     email: '',
     password: '',
     password_confirmation: '',
-    phone: '',
-    address: '',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -37,27 +42,70 @@ export default function RegisterPage() {
     }
   };
 
-  return (
-    <div style={{ maxWidth: 420, margin: '48px auto', padding: 24, border: '1px solid #e5e7eb', borderRadius: 8 }}>
-      <h2 style={{ marginBottom: 16 }}>Đăng ký tài khoản</h2>
-      {error && <div style={{ color: '#dc2626', marginBottom: 12 }}>{error}</div>}
+  const handleSocialLogin = async (provider) => {
+    setError('');
+    try {
+      const { data } = await authApi.getSocialRedirectUrl(provider);
+      window.location.href = data.url;
+    } catch (err) {
+      setError(err.response?.data?.message || `Không thể kết nối ${provider}.`);
+    }
+  };
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input name="name" placeholder="Họ tên" value={form.name} onChange={handleChange} required style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <input name="email" type="email" placeholder="Email" value={form.email} onChange={handleChange} required style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <input name="phone" placeholder="Số điện thoại (tùy chọn)" value={form.phone} onChange={handleChange} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <input name="address" placeholder="Địa chỉ (tùy chọn)" value={form.address} onChange={handleChange} style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <input name="password" type="password" placeholder="Mật khẩu (tối thiểu 6 ký tự)" value={form.password} onChange={handleChange} required style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <input name="password_confirmation" type="password" placeholder="Xác nhận mật khẩu" value={form.password_confirmation} onChange={handleChange} required style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }} />
-        <button type="submit" disabled={loading} style={{ padding: 10, borderRadius: 6, cursor: 'pointer' }}>
+  return (
+    <AuthLayout title="Đăng ký">
+      {error && (
+        <div style={{ backgroundColor: '#fef2f2', color: '#dc2626', padding: '10px 12px', borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div>
+          <label style={labelStyle}>Họ và tên</label>
+          <input name="name" value={form.name} onChange={handleChange} required style={inputStyle} />
+        </div>
+
+        <div>
+          <label style={labelStyle}>Email</label>
+          <input name="email" type="email" placeholder="ban@email.com" value={form.email} onChange={handleChange} required style={inputStyle} />
+        </div>
+
+        <div>
+          <label style={labelStyle}>Mật khẩu</label>
+          <input name="password" type="password" value={form.password} onChange={handleChange} required style={inputStyle} />
+          <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>Ít nhất 6 ký tự</div>
+        </div>
+
+        <div>
+          <label style={labelStyle}>Nhập lại mật khẩu</label>
+          <input name="password_confirmation" type="password" value={form.password_confirmation} onChange={handleChange} required style={inputStyle} />
+        </div>
+
+        <button type="submit" disabled={loading} style={{ ...primaryBtnStyle, marginTop: 4 }}>
           {loading ? 'Đang xử lý...' : 'Đăng ký'}
         </button>
       </form>
 
-      <div style={{ marginTop: 12, fontSize: 14 }}>
-        <Link to="/login">Đã có tài khoản? Đăng nhập</Link>
+      <div style={{ margin: '20px 0 12px', fontSize: 14, color: '#4b5563' }}>
+        Hoặc đăng ký bằng
       </div>
-    </div>
+
+      <div style={{ display: 'flex', gap: 12 }}>
+        <button type="button" onClick={() => handleSocialLogin('google')} style={socialBtnStyle}>
+          Google
+        </button>
+        <button type="button" onClick={() => handleSocialLogin('facebook')} style={socialBtnStyle}>
+          Facebook
+        </button>
+      </div>
+
+      <div style={{ marginTop: 20, fontSize: 14, color: '#374151' }}>
+        Đã có tài khoản?{' '}
+        <Link to="/login" style={{ color: '#1239E6', fontWeight: 600, textDecoration: 'underline' }}>
+          Đăng nhập
+        </Link>
+      </div>
+    </AuthLayout>
   );
 }
-
