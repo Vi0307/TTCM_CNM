@@ -2,6 +2,12 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import useAuthStore from '../../stores/useAuthStore';
 import { authApi } from '../../api/auth';
+import AuthLayout from '../../components/common/AuthLayout';
+
+const labelStyle = { display: 'block', fontSize: 15, fontWeight: 600, marginBottom: 8, color: '#111827' };
+const inputStyle = { width: '100%', padding: '12px 14px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16, boxSizing: 'border-box', outline: 'none' };
+const primaryBtnStyle = { width: '100%', padding: '13px 16px', borderRadius: 8, border: 'none', backgroundColor: '#1239E6', color: '#ffffff', fontSize: 16, fontWeight: 600, cursor: 'pointer' };
+const socialBtnStyle = { flex: 1, padding: '11px 14px', borderRadius: 8, border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#111827', fontSize: 15, fontWeight: 600, cursor: 'pointer' };
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -10,6 +16,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -25,7 +32,7 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      await login({ email, password });
+      await login({ email, password, remember });
       navigate('/');
     } catch (err) {
       setError(err.response?.data?.message || 'Đăng nhập thất bại.');
@@ -45,47 +52,76 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ maxWidth: 420, margin: '48px auto', padding: 24, border: '1px solid #e5e7eb', borderRadius: 8 }}>
-      <h2 style={{ marginBottom: 16 }}>Đăng nhập</h2>
-      {error && <div style={{ color: '#dc2626', marginBottom: 12 }}>{error}</div>}
+    <AuthLayout title="Đăng nhập">
+      {error && (
+        <div style={{ backgroundColor: '#fef2f2', color: '#dc2626', padding: '10px 12px', borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
+          {error}
+        </div>
+      )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }}
-        />
-        <input
-          type="password"
-          placeholder="Mật khẩu"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }}
-        />
-        <button type="submit" disabled={loading} style={{ padding: 10, borderRadius: 6, cursor: 'pointer' }}>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div>
+          <label style={labelStyle}>Email</label>
+          <input
+            type="email"
+            placeholder="ban@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            style={inputStyle}
+          />
+        </div>
+
+        <div>
+          <label style={labelStyle}>Mật khẩu</label>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            style={inputStyle}
+          />
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#374151', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              style={{ width: 16, height: 16, cursor: 'pointer' }}
+            />
+            <span>Nhớ đăng nhập</span>
+          </label>
+          <Link to="/forgot-password" style={{ color: '#1239E6', textDecoration: 'underline', fontWeight: 500 }}>
+            Quên mật khẩu?
+          </Link>
+        </div>
+
+        <button type="submit" disabled={loading} style={{ ...primaryBtnStyle, marginTop: 4 }}>
           {loading ? 'Đang xử lý...' : 'Đăng nhập'}
         </button>
       </form>
 
-      <div style={{ marginTop: 12, display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-        <Link to="/forgot-password">Quên mật khẩu?</Link>
-        <Link to="/register">Chưa có tài khoản? Đăng ký</Link>
+      <div style={{ margin: '20px 0 12px', fontSize: 14, color: '#4b5563' }}>
+        Hoặc đăng nhập bằng
       </div>
 
-      <hr style={{ margin: '20px 0' }} />
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button type="button" onClick={() => handleSocialLogin('google')} style={{ padding: 10, borderRadius: 6, cursor: 'pointer' }}>
-          Đăng nhập với Google
+      <div style={{ display: 'flex', gap: 12 }}>
+        <button type="button" onClick={() => handleSocialLogin('google')} style={socialBtnStyle}>
+          Google
         </button>
-        <button type="button" onClick={() => handleSocialLogin('facebook')} style={{ padding: 10, borderRadius: 6, cursor: 'pointer' }}>
-          Đăng nhập với Facebook
+        <button type="button" onClick={() => handleSocialLogin('facebook')} style={socialBtnStyle}>
+          Facebook
         </button>
       </div>
-    </div>
+
+      <div style={{ marginTop: 20, fontSize: 14, color: '#374151' }}>
+        Chưa có tài khoản?{' '}
+        <Link to="/register" style={{ color: '#1239E6', fontWeight: 600, textDecoration: 'underline' }}>
+          Đăng ký
+        </Link>
+      </div>
+    </AuthLayout>
   );
 }
