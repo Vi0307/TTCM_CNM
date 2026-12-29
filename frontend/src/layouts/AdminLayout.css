@@ -1,6 +1,6 @@
 /* Bảng màu (biến CSS), font Archivo và bố cục khung trang quản trị bám theo Figma (node 1:5736 và 1:3145). */
-/* Nạp font Archivo trực tiếp ở đây để không cần sửa file dùng chung index.html */
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap');
+/* Nạp font Archivo dạng variable font (dải 400..700) kèm bộ chữ tiếng Việt chuẩn để trình duyệt không giả lập in đậm */
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&display=swap');
 
 :root {
   --admin-bg-page: #ffffff;
@@ -19,7 +19,8 @@
   --admin-success-bg: #e6f4ec;
   --admin-danger-text: #b42318;
   --admin-danger-bg: #fef3f2;
-  --admin-sidebar-width: 232px;
+  /* Đúng chiều rộng sidebar trên các màn hình admin trong Figma (node 1:3145, 1:3704: 205.33px) */
+  --admin-sidebar-width: 205px;
   --admin-font-family: 'Archivo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
@@ -36,6 +37,8 @@ body {
   background-color: var(--admin-bg-page);
   color: var(--admin-text-primary);
   font-family: var(--admin-font-family);
+  /* Cấm trình duyệt tự bôi dày giả lập in đậm (faux bold) vì dễ làm lệch hoặc dính dấu tiếng Việt như "Sửa hãng" */
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -60,7 +63,7 @@ body {
   display: none;
 }
 
-/* Sidebar bên trái (giữ cố định theo chiều cao màn hình khi vùng nội dung cuộn xuống) */
+/* Sidebar bên trái: giãn theo chiều cao trang (tối thiểu 100vh) để không cắt/che 2 liên kết dưới cùng khi cửa sổ thấp */
 .admin-sidebar {
   width: var(--admin-sidebar-width);
   flex-shrink: 0;
@@ -68,10 +71,7 @@ body {
   color: var(--admin-text-sidebar);
   display: flex;
   flex-direction: column;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
+  min-height: 100vh;
 }
 
 .admin-sidebar__brand {
@@ -82,20 +82,20 @@ body {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.1;
   color: var(--admin-text-sidebar);
 }
 
 .admin-sidebar__subtitle {
-  margin: 6px 0 0;
+  margin: 7px 0 0;
   font-size: 16px;
   font-weight: 400;
-  line-height: 1.25;
+  line-height: 1.1;
   color: var(--admin-text-sidebar-muted);
 }
 
 .admin-sidebar__nav {
-  margin-top: 32px;
+  margin-top: 34px;
   padding: 0 16px;
   display: flex;
   flex-direction: column;
@@ -134,11 +134,12 @@ body {
 
 .admin-sidebar__footer {
   margin-top: auto;
-  padding: 28px 28px 32px;
+  padding: 32px 28px 42px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 18px;
+  gap: 24px;
+  flex-shrink: 0;
 }
 
 .admin-sidebar__footer-link {
@@ -167,17 +168,16 @@ body {
   border-radius: 2px;
 }
 
-/* Vùng nội dung chính (min-width: 0 để tránh bị tràn ngang khi bên trong có bảng dữ liệu rộng) */
+/* Vùng nội dung chính: trải hết chiều ngang còn lại với lề 32px theo Figma 1:3704 (min-width: 0 tránh tràn ngang) */
 .admin-main {
   flex: 1;
   min-width: 0;
   background-color: var(--admin-bg-page);
-  padding: 32px 32px 48px;
+  padding: 34px 32px 48px;
 }
 
 .admin-main__inner {
   width: 100%;
-  max-width: 1200px;
 }
 
 /* Thông báo nội bộ nhỏ (ví dụ khi bấm Đăng xuất lúc chưa ghép auth) */
@@ -279,6 +279,29 @@ body {
   text-decoration: underline;
 }
 
+/* Khi cửa sổ trình duyệt thấp (như màn hình laptop 768px), thu gọn nhẹ khoảng cách dọc sidebar
+   để toàn bộ 10 mục menu cùng "Xem trang bán hàng" và "Đăng xuất" vẫn hiển thị rõ, không bị che khuất */
+@media (max-height: 760px) and (min-width: 901px) {
+  .admin-sidebar__brand {
+    padding-top: 20px;
+  }
+
+  .admin-sidebar__nav {
+    margin-top: 20px;
+    gap: 2px;
+  }
+
+  .admin-sidebar__link {
+    height: 38px;
+  }
+
+  .admin-sidebar__footer {
+    margin-top: 24px;
+    padding: 12px 28px 24px;
+    gap: 14px;
+  }
+}
+
 /* Responsive cho màn hình nhỏ (<= 900px) */
 @media (max-width: 900px) {
   .admin-shell {
@@ -320,6 +343,8 @@ body {
     left: 0;
     top: 0;
     bottom: 0;
+    height: 100vh;
+    overflow-y: auto;
     z-index: 50;
     transform: translateX(-100%);
     transition: transform 0.2s ease;

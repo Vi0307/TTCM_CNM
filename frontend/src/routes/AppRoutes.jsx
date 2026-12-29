@@ -5,6 +5,8 @@ import UserLayout from '../layouts/UserLayout.jsx';
 import AdminPlaceholderPage from '../pages/admin/AdminPlaceholderPage.jsx';
 import CategoriesBrandsPage from '../pages/admin/CategoriesBrandsPage.jsx';
 import HomePage from '../pages/user/HomePage.jsx';
+import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
+import ProductsPage from '../pages/admin/ProductsPage.jsx';
 
 function UserPlaceholderPage({ title, description }) {
   return (
@@ -102,16 +104,9 @@ function AppRoutes() {
             />
           }
         />
-        <Route
-          path="products"
-          element={
-            <AdminPlaceholderPage
-              title="Sản phẩm"
-              subtitle="Kế hoạch ngày 30/12"
-              description="Trang quản lý danh sách sản phẩm, ảnh và biến thể size/màu sẽ được làm ở bước tiếp theo."
-            />
-          }
-        />
+        <Route path="products" element={<ProductsPage />} />
+        <Route path="products/new" element={<ProductFormPage />} />
+        <Route path="products/:id/edit" element={<ProductFormPage />} />
         <Route path="categories-brands" element={<CategoriesBrandsPage />} />
         {/* Chuyển hướng đường dẫn ngắn về trang gộp Danh mục và hãng theo thiết kế Figma */}
         <Route
