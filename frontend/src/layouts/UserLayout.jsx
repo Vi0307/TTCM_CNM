@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchNavigationData } from '../api/homeApi.js';
 import ChatbotWidget from '../components/chatbot/ChatbotWidget.jsx';
 import { useCartStore } from '../stores/cartStore.js';
+import useAuthStore from '../stores/useAuthStore.js';
 import './UserLayout.css';
-
-function getAuthStatus() {
-  if (typeof window === 'undefined') return false;
-  return Boolean(
-    window.localStorage.getItem('token') ||
-      window.localStorage.getItem('access_token')
-  );
-}
 
 function UserLayout() {
   const [searchTerm, setSearchTerm] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(getAuthStatus);
+  const { user, token, logout } = useAuthStore();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const isPreviewProfile =
+    location.pathname === '/profile' &&
+    searchParams.get('preview') === '1' &&
+    !token &&
+    !user;
+  const displayUser = user || (isPreviewProfile ? { name: 'Nguyễn Văn An' } : null);
+  const isAuthenticated = Boolean(token || user || isPreviewProfile);
+  const previewSuffix = isPreviewProfile ? '&preview=1' : '';
+  const previewOnlyQuery = isPreviewProfile ? '?preview=1' : '';
   const [openNavMenu, setOpenNavMenu] = useState(null); // 'bikes' | 'accessories' | null
   const [bicycleCategories, setBicycleCategories] = useState([]);
   const [accessoryCategories, setAccessoryCategories] = useState([]);
@@ -59,19 +63,8 @@ function UserLayout() {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => {
-    function syncAuth() {
-      setIsAuthenticated(getAuthStatus());
-    }
-
-    window.addEventListener('storage', syncAuth);
-    return () => window.removeEventListener('storage', syncAuth);
-  }, []);
-
-  function handleLogout() {
-    window.localStorage.removeItem('token');
-    window.localStorage.removeItem('access_token');
-    setIsAuthenticated(false);
+  async function handleLogout() {
+    await logout();
     setAccountMenuOpen(false);
     navigate('/');
   }
@@ -344,7 +337,7 @@ function UserLayout() {
               <button
                 type="button"
                 className="shop-icon-btn"
-                aria-label="Tài khoản"
+                aria-label={displayUser?.name ? `Tài khoản ${displayUser.name}` : 'Tài khoản'}
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="true"
                 onClick={() => setAccountMenuOpen((prev) => !prev)}
@@ -363,6 +356,9 @@ function UserLayout() {
                   <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                   <circle cx="12" cy="7" r="4" />
                 </svg>
+                {displayUser?.name && (
+                  <span className="shop-account-name">{displayUser.name}</span>
+                )}
                 <svg
                   width="14"
                   height="14"
@@ -383,12 +379,28 @@ function UserLayout() {
                   {isAuthenticated ? (
                     <>
                       <Link
-                        to="/orders"
+                        to={`/profile?tab=orders${previewSuffix}`}
                         className="shop-dropdown-item"
                         role="menuitem"
                         onClick={() => setAccountMenuOpen(false)}
                       >
-                        Đơn hàng của tôi
+                        Đơn hàng
+                      </Link>
+                      <Link
+                        to={`/profile${previewOnlyQuery}`}
+                        className="shop-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                      >
+                        Thông tin cá nhân
+                      </Link>
+                      <Link
+                        to={`/profile?tab=password${previewSuffix}`}
+                        className="shop-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                      >
+                        Đổi mật khẩu
                       </Link>
                       <button
                         type="button"

@@ -8,6 +8,7 @@ import HomePage from '../pages/user/HomePage.jsx';
 import CartPage from '../pages/user/CartPage.jsx';
 import CheckoutPage from '../pages/user/CheckoutPage.jsx';
 import ProductDetailPage from '../pages/user/ProductDetailPage.jsx';
+import ProfilePage from '../pages/user/ProfilePage.jsx';
 import UserProductsPage from '../pages/user/ProductsPage.jsx';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
 import LoginPage from '../pages/auth/LoginPage';
@@ -48,14 +49,10 @@ function AppRoutes() {
         <Route path="/products" element={<UserProductsPage />} />
         <Route path="/products/:slug" element={<ProductDetailPage />} />
         <Route path="/accessories" element={<UserProductsPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route
           path="/orders"
-          element={
-            <UserPlaceholderPage
-              title="Đơn hàng của tôi"
-              description="Trang theo dõi trạng thái đơn hàng và lịch sử mua hàng đang được hoàn thiện."
-            />
-          }
+          element={<Navigate to="/profile?tab=orders" replace />}
         />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />

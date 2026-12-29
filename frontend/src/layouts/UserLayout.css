@@ -515,6 +515,15 @@
   outline-offset: 2px;
 }
 
+.shop-account-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  max-inline-size: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .shop-dropdown-menu {
   position: absolute;
   inset-block-start: calc(100% + 0.5rem);

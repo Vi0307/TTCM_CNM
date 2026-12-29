@@ -213,7 +213,8 @@ function ProductDetailPage() {
 
   async function handleAddToCart() {
     const isAuthenticated = Boolean(
-      window.localStorage.getItem('token') ||
+      window.localStorage.getItem('auth_token') ||
+        window.localStorage.getItem('token') ||
         window.localStorage.getItem('access_token')
     );
 
