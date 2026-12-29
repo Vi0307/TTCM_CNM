@@ -13,7 +13,7 @@
   margin: 0;
   font-size: 30px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.3;
   color: var(--admin-text-primary);
 }
 
@@ -157,36 +157,45 @@
   color: #434e5c;
 }
 
-/* Logo hãng & huy hiệu chữ viết tắt khi hãng chưa có ảnh logo */
+/* Logo hãng 56px giữ nguyên tỷ lệ (không cắt) & huy hiệu chữ viết tắt cùng cỡ 56px */
+.brand-table__row td {
+  height: 80px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
 .brand-identity {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
 .brand-avatar {
-  width: 40px;
-  height: 40px;
+  width: 56px;
+  height: 56px;
   border-radius: 8px;
   border: 1px solid var(--admin-border-light);
   background-color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 4px;
   overflow: hidden;
   flex-shrink: 0;
 }
 
 .brand-avatar img {
-  width: 100%;
-  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
   object-fit: contain;
   display: block;
-  padding: 3px;
 }
 
 .brand-avatar--fallback {
-  font-size: 13px;
+  padding: 0;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.03em;
   border-color: transparent;
@@ -212,7 +221,7 @@
   color: #92400e;
 }
 
-/* Khu vực chọn & xem trước logo bên trong Drawer */
+/* Khu vực chọn & xem trước logo lớn (160px) ở đầu Drawer hãng */
 .catalog-file-input-hidden {
   position: absolute;
   width: 1px;
@@ -225,16 +234,29 @@
   border: 0;
 }
 
-.catalog-upload-btn {
+.brand-logo-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 120px;
+  padding: 20px 16px;
+  background-color: #f8fafc;
+  border: 1px dashed #8a96a5;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.brand-logo-empty__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 100%;
-  height: 42px;
-  padding: 0 14px;
+  height: 40px;
+  padding: 0 16px;
   background-color: #ffffff;
-  border: 1px dashed #8a96a5;
+  border: 1px solid #cbd5e1;
   border-radius: 6px;
   font-family: inherit;
   font-size: 14px;
@@ -244,66 +266,82 @@
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.catalog-upload-btn:hover {
+.brand-logo-empty__btn:hover {
   border-color: var(--admin-primary);
   color: var(--admin-primary);
+  background-color: #eef3ff;
+}
+
+.brand-logo-preview-card {
+  border: 1px solid var(--admin-border-light);
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+
+/* Khung xem trước lớn 160px hiển thị trọn vẹn logo theo đúng tỷ lệ gốc */
+.brand-logo-preview-stage {
+  height: 160px;
+  padding: 14px;
   background-color: #f8fafc;
+  border-bottom: 1px solid var(--admin-border-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-logo-preview-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-logo-preview-footer {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.brand-logo-preview-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-logo-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo-preview-actions .admin-btn {
+  flex: 1;
+  height: 38px;
+  font-size: 14px;
+}
+
+.brand-logo-btn--remove {
+  background-color: #ffffff;
+  color: var(--admin-danger-text);
+  border-color: #fecdca;
+}
+
+.brand-logo-btn--remove:hover:not(:disabled) {
+  background-color: var(--admin-danger-bg);
+  border-color: var(--admin-danger-text);
 }
 
 .catalog-upload-btn--disabled {
   opacity: 0.6;
   cursor: not-allowed;
   pointer-events: none;
-}
-
-.catalog-logo-preview {
-  margin-top: 12px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background-color: #f8fafc;
-  border: 1px solid var(--admin-border-light);
-  border-radius: 6px;
-}
-
-.catalog-logo-preview__img {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  border-radius: 6px;
-  background-color: #ffffff;
-  border: 1px solid var(--admin-border-light);
-  padding: 2px;
-  flex-shrink: 0;
-}
-
-.catalog-logo-preview__meta {
-  min-width: 0;
-  flex: 1;
-  font-size: 13px;
-  color: var(--admin-text-secondary);
-}
-
-.catalog-logo-preview__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-  color: var(--admin-text-primary);
-}
-
-.catalog-logo-preview__remove {
-  margin-top: 4px;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--admin-danger-text);
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 @media (max-width: 768px) {

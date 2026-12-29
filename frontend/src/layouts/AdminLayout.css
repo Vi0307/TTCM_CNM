@@ -1,6 +1,6 @@
 /* Bảng màu (biến CSS), font Archivo và bố cục khung trang quản trị bám theo Figma (node 1:5736 và 1:3145). */
-/* Nạp font Archivo trực tiếp ở đây để không cần sửa file dùng chung index.html */
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap');
+/* Nạp font Archivo dạng variable font (dải 400..700) kèm bộ chữ tiếng Việt chuẩn để trình duyệt không giả lập in đậm */
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&display=swap');
 
 :root {
   --admin-bg-page: #ffffff;
@@ -37,6 +37,8 @@ body {
   background-color: var(--admin-bg-page);
   color: var(--admin-text-primary);
   font-family: var(--admin-font-family);
+  /* Cấm trình duyệt tự bôi dày giả lập in đậm (faux bold) vì dễ làm lệch hoặc dính dấu tiếng Việt như "Sửa hãng" */
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
 

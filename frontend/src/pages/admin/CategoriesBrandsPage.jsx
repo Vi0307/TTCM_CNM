@@ -851,7 +851,7 @@ function CategoriesBrandsPage() {
             </thead>
             <tbody>
               {filteredBrands.map((brand) => (
-                <tr key={brand.id}>
+                <tr key={brand.id} className="brand-table__row">
                   <td>
                     <div className="brand-identity">
                       {brand.logo ? (
@@ -1049,6 +1049,97 @@ function CategoriesBrandsPage() {
           </form>
         ) : (
           <form id="admin-brand-form" onSubmit={handleSubmitBrand} noValidate>
+            {/* Đặt khung xem trước logo lớn (160px) ở ngay đầu Drawer để nhìn rõ ảnh khi thêm hoặc sửa hãng */}
+            <div className="admin-field">
+              <label className="admin-field__label" htmlFor="drawer-brand-logo">
+                Logo thương hiệu
+              </label>
+              <input
+                ref={logoInputRef}
+                id="drawer-brand-logo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="catalog-file-input-hidden"
+                onChange={handleLogoFileChange}
+                disabled={isSaving}
+              />
+
+              {displayedLogoPreview ? (
+                <div className="brand-logo-preview-card">
+                  <div className="brand-logo-preview-stage">
+                    <img src={displayedLogoPreview} alt="Xem trước logo thương hiệu" />
+                  </div>
+                  <div className="brand-logo-preview-footer">
+                    <div className="brand-logo-preview-name">
+                      {brandForm.logoFile
+                        ? brandForm.logoFile.name
+                        : 'Logo hiện tại'}
+                    </div>
+                    <div className="brand-logo-preview-actions">
+                      <label
+                        htmlFor="drawer-brand-logo"
+                        className={`admin-btn admin-btn--secondary ${
+                          isSaving ? 'catalog-upload-btn--disabled' : ''
+                        }`}
+                      >
+                        Đổi logo
+                      </label>
+                      <button
+                        type="button"
+                        className="admin-btn brand-logo-btn--remove"
+                        disabled={isSaving}
+                        onClick={() => {
+                          setBrandForm((prev) => ({
+                            ...prev,
+                            logoFile: null,
+                            removeLogo: Boolean(prev.existingLogo),
+                          }));
+                          if (logoInputRef.current) {
+                            logoInputRef.current.value = '';
+                          }
+                        }}
+                      >
+                        Gỡ logo
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="brand-logo-empty">
+                  <label
+                    htmlFor="drawer-brand-logo"
+                    className={`brand-logo-empty__btn ${
+                      isSaving ? 'catalog-upload-btn--disabled' : ''
+                    }`}
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" x2="12" y1="3" y2="15" />
+                    </svg>
+                    <span>Chọn ảnh logo</span>
+                  </label>
+                  <p className="admin-field__hint">
+                    Chấp nhận ảnh JPG, PNG, WebP (tối đa 2MB).
+                  </p>
+                </div>
+              )}
+
+              {fieldErrors.logo && (
+                <p className="admin-field__error">{fieldErrors.logo}</p>
+              )}
+            </div>
+
             <div className="admin-field">
               <label className="admin-field__label" htmlFor="drawer-brand-name">
                 Tên hãng
@@ -1104,86 +1195,6 @@ function CategoriesBrandsPage() {
               </p>
               {fieldErrors.slug && (
                 <p className="admin-field__error">{fieldErrors.slug}</p>
-              )}
-            </div>
-
-            <div className="admin-field">
-              <label className="admin-field__label" htmlFor="drawer-brand-logo">
-                Logo thương hiệu
-              </label>
-              <input
-                ref={logoInputRef}
-                id="drawer-brand-logo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="catalog-file-input-hidden"
-                onChange={handleLogoFileChange}
-                disabled={isSaving}
-              />
-              <label
-                htmlFor="drawer-brand-logo"
-                className={`catalog-upload-btn ${
-                  isSaving ? 'catalog-upload-btn--disabled' : ''
-                }`}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" x2="12" y1="3" y2="15" />
-                </svg>
-                <span>
-                  {displayedLogoPreview ? 'Đổi ảnh logo' : 'Chọn ảnh logo'}
-                </span>
-              </label>
-              <p className="admin-field__hint">
-                Chấp nhận ảnh JPG, PNG, WebP (tối đa 2MB).
-              </p>
-              {fieldErrors.logo && (
-                <p className="admin-field__error">{fieldErrors.logo}</p>
-              )}
-
-              {displayedLogoPreview && (
-                <div className="catalog-logo-preview">
-                  <img
-                    src={displayedLogoPreview}
-                    alt="Xem trước logo"
-                    className="catalog-logo-preview__img"
-                  />
-                  <div className="catalog-logo-preview__meta">
-                    <div className="catalog-logo-preview__name">
-                      {brandForm.logoFile
-                        ? brandForm.logoFile.name
-                        : 'Logo hiện tại'}
-                    </div>
-                    <button
-                      type="button"
-                      className="catalog-logo-preview__remove"
-                      disabled={isSaving}
-                      onClick={() => {
-                        setBrandForm((prev) => ({
-                          ...prev,
-                          logoFile: null,
-                          removeLogo: Boolean(prev.existingLogo),
-                        }));
-                        if (logoInputRef.current) {
-                          logoInputRef.current.value = '';
-                        }
-                      }}
-                    >
-                      Gỡ logo
-                    </button>
-                  </div>
-                </div>
               )}
             </div>
           </form>

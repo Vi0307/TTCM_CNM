@@ -27,8 +27,9 @@ function AdminDrawer({
           : null;
 
       const rafId = requestAnimationFrame(() => {
+        // Bỏ qua input file ẩn ở đầu form (ví dụ khối chọn logo) để focus đúng vào ô nhập chữ đầu tiên.
         const firstInput = bodyRef.current?.querySelector(
-          'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)'
+          'input:not([type="hidden"]):not([type="file"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)'
         );
         if (firstInput instanceof HTMLElement) {
           firstInput.focus();
