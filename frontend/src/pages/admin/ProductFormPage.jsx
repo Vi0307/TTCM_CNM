@@ -173,6 +173,8 @@ function ProductFormPage() {
   const [serverImages, setServerImages] = useState([]);
   const [queuedImages, setQueuedImages] = useState([]);
   const [selectedPreviewKey, setSelectedPreviewKey] = useState('');
+  const [draggingImageIndex, setDraggingImageIndex] = useState(null);
+  const [dragOverImageIndex, setDragOverImageIndex] = useState(null);
   const [failedUploads, setFailedUploads] = useState([]);
   const [imageActionBusy, setImageActionBusy] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
@@ -538,28 +540,54 @@ function ProductFormPage() {
     }
   };
 
-  const handleMoveImage = async (index, direction) => {
-    const targetIndex = index + direction;
-    if (imageActionBusy || isSaving) return;
+  // Đổi vị trí ảnh từ fromIndex sang toIndex (dùng chung cho cả kéo thả chuột lẫn nút mũi tên).
+  const reorderImages = async (fromIndex, toIndex) => {
+    if (
+      imageActionBusy ||
+      isSaving ||
+      fromIndex === null ||
+      toIndex === null ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
 
     if (!isEdit) {
-      if (targetIndex < 0 || targetIndex >= queuedImages.length) return;
+      if (
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= queuedImages.length ||
+        toIndex >= queuedImages.length
+      ) {
+        return;
+      }
       setQueuedImages((prev) => {
         const next = [...prev];
-        const [moved] = next.splice(index, 1);
-        next.splice(targetIndex, 0, moved);
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
         return next;
       });
       return;
     }
 
-    if (targetIndex < 0 || targetIndex >= serverImages.length) return;
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= serverImages.length ||
+      toIndex >= serverImages.length
+    ) {
+      return;
+    }
 
+    // Lưu thứ tự cũ để tự hoàn tác nếu API cập nhật thứ tự bị lỗi.
+    const previousImages = serverImages;
     const reordered = [...serverImages];
-    const [moved] = reordered.splice(index, 1);
-    reordered.splice(targetIndex, 0, moved);
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
 
+    setServerImages(reordered);
     setImageActionBusy(true);
+
     try {
       const res = await reorderAdminProductImages(
         id,
@@ -571,13 +599,60 @@ function ProductFormPage() {
         message: 'Đã cập nhật thứ tự ảnh.',
       });
     } catch (error) {
+      setServerImages(previousImages);
       setToast({
         type: 'error',
-        message: parseApiError(error, 'Không thể đổi thứ tự ảnh.').message,
+        message: parseApiError(
+          error,
+          'Không thể lưu thứ tự ảnh, đã khôi phục thứ tự cũ.'
+        ).message,
       });
     } finally {
       setImageActionBusy(false);
     }
+  };
+
+  const handleMoveImage = (index, direction) => {
+    reorderImages(index, index + direction);
+  };
+
+  const handleImageDragStart = (event, index) => {
+    if (imageActionBusy || isSaving) {
+      event.preventDefault();
+      return;
+    }
+    setDraggingImageIndex(index);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(index));
+  };
+
+  const handleImageDragOver = (event, index) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (draggingImageIndex !== null && draggingImageIndex !== index) {
+      setDragOverImageIndex(index);
+    }
+  };
+
+  const handleImageDragLeave = (event, index) => {
+    if (!event.currentTarget.contains(event.relatedTarget) && dragOverImageIndex === index) {
+      setDragOverImageIndex(null);
+    }
+  };
+
+  const handleImageDrop = (event, dropIndex) => {
+    event.preventDefault();
+    const fromIndex = draggingImageIndex;
+    setDraggingImageIndex(null);
+    setDragOverImageIndex(null);
+    if (fromIndex !== null && fromIndex !== dropIndex) {
+      reorderImages(fromIndex, dropIndex);
+    }
+  };
+
+  const handleImageDragEnd = () => {
+    setDraggingImageIndex(null);
+    setDragOverImageIndex(null);
   };
 
   const handleConfirmDeleteImage = async () => {
@@ -1193,7 +1268,7 @@ function ProductFormPage() {
               <div>
                 <h2 className="product-card__title">Ảnh sản phẩm</h2>
                 <p className="product-card__subtitle">
-                  Tối đa 2MB/ảnh (JPG, PNG, WebP). Ảnh đầu tiên là ảnh đại diện.
+                  Tối đa 2MB/ảnh (JPG, PNG, WebP). Kéo thả ảnh hoặc bấm ← → để đổi thứ tự; ảnh đầu là ảnh chính.
                 </p>
               </div>
             </div>
@@ -1234,65 +1309,86 @@ function ProductFormPage() {
 
             {displayedImages.length > 0 && (
               <div className="product-image-grid">
-                {displayedImages.map((img, index) => (
-                  <div
-                    key={img.key}
-                    className={`product-image-tile ${
-                      activePreviewImage?.key === img.key
-                        ? 'product-image-tile--selected'
-                        : ''
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      className="product-image-tile__preview"
-                      onClick={() => setSelectedPreviewKey(img.key)}
-                      title="Bấm để xem ảnh lớn"
-                    >
-                      {index === 0 && (
-                        <span className="product-image-tile__badge">Chính</span>
-                      )}
-                      <img src={img.url} alt={`Ảnh ${index + 1}`} />
-                    </button>
+                {displayedImages.map((img, index) => {
+                  const isDragging = draggingImageIndex === index;
+                  const isDropTarget =
+                    dragOverImageIndex === index &&
+                    draggingImageIndex !== null &&
+                    draggingImageIndex !== index;
 
-                    <div className="product-image-tile__controls">
+                  return (
+                    <div
+                      key={img.key}
+                      draggable={!imageActionBusy && !isSaving}
+                      onDragStart={(event) => handleImageDragStart(event, index)}
+                      onDragOver={(event) => handleImageDragOver(event, index)}
+                      onDragEnter={(event) => handleImageDragOver(event, index)}
+                      onDragLeave={(event) => handleImageDragLeave(event, index)}
+                      onDrop={(event) => handleImageDrop(event, index)}
+                      onDragEnd={handleImageDragEnd}
+                      className={`product-image-tile ${
+                        activePreviewImage?.key === img.key
+                          ? 'product-image-tile--selected'
+                          : ''
+                      } ${isDragging ? 'product-image-tile--dragging' : ''} ${
+                        isDropTarget ? 'product-image-tile--drop-target' : ''
+                      }`}
+                    >
                       <button
                         type="button"
-                        className="product-image-mini-btn"
-                        disabled={index === 0 || imageActionBusy || isSaving}
-                        onClick={() => handleMoveImage(index, -1)}
-                        title="Đưa ảnh lên trước"
-                        aria-label={`Đưa ảnh ${index + 1} lên trước`}
+                        className="product-image-tile__preview"
+                        onClick={() => setSelectedPreviewKey(img.key)}
+                        title="Bấm để xem lớn hoặc kéo thả để đổi thứ tự"
                       >
-                        ←
+                        {index === 0 && (
+                          <span className="product-image-tile__badge">Chính</span>
+                        )}
+                        <img
+                          src={img.url}
+                          alt={`Ảnh ${index + 1}`}
+                          draggable={false}
+                        />
                       </button>
-                      <button
-                        type="button"
-                        className="product-image-mini-btn"
-                        disabled={
-                          index === displayedImages.length - 1 ||
-                          imageActionBusy ||
-                          isSaving
-                        }
-                        onClick={() => handleMoveImage(index, 1)}
-                        title="Đưa ảnh xuống sau"
-                        aria-label={`Đưa ảnh ${index + 1} xuống sau`}
-                      >
-                        →
-                      </button>
-                      <button
-                        type="button"
-                        className="product-image-mini-btn product-image-mini-btn--danger"
-                        disabled={imageActionBusy || isSaving}
-                        onClick={() => setDeleteImageTarget(img)}
-                        title="Xóa ảnh"
-                        aria-label={`Xóa ảnh ${index + 1}`}
-                      >
-                        ×
-                      </button>
+
+                      <div className="product-image-tile__controls">
+                        <button
+                          type="button"
+                          className="product-image-mini-btn"
+                          disabled={index === 0 || imageActionBusy || isSaving}
+                          onClick={() => handleMoveImage(index, -1)}
+                          title="Đưa ảnh lên trước"
+                          aria-label={`Đưa ảnh ${index + 1} lên trước`}
+                        >
+                          ←
+                        </button>
+                        <button
+                          type="button"
+                          className="product-image-mini-btn"
+                          disabled={
+                            index === displayedImages.length - 1 ||
+                            imageActionBusy ||
+                            isSaving
+                          }
+                          onClick={() => handleMoveImage(index, 1)}
+                          title="Đưa ảnh xuống sau"
+                          aria-label={`Đưa ảnh ${index + 1} xuống sau`}
+                        >
+                          →
+                        </button>
+                        <button
+                          type="button"
+                          className="product-image-mini-btn product-image-mini-btn--danger"
+                          disabled={imageActionBusy || isSaving}
+                          onClick={() => setDeleteImageTarget(img)}
+                          title="Xóa ảnh"
+                          aria-label={`Xóa ảnh ${index + 1}`}
+                        >
+                          ×
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -1529,7 +1625,7 @@ function ProductFormPage() {
             <div>
               <h2 className="product-card__title">Thông số kỹ thuật</h2>
               <p className="product-card__subtitle">
-                Tên thông số có sẵn được hiển thị dễ đọc và giữ nguyên tên khóa gốc khi lưu.
+                Ghi các đặc điểm nổi bật để hiển thị trên trang chi tiết sản phẩm (ví dụ: Tên thông số &ldquo;Chất liệu khung&rdquo; — Giá trị &ldquo;Hợp kim nhôm 6061&rdquo;, hoặc &ldquo;Hệ thống phanh&rdquo; — &ldquo;Phanh đĩa dầu&rdquo;).
               </p>
             </div>
             <button
@@ -1547,13 +1643,15 @@ function ProductFormPage() {
               Chưa có thông số kỹ thuật. Bấm "+ Thêm thông số" để thêm (ví dụ: Khung, Phuộc, Phanh...).
             </p>
           ) : (
-            <div className="product-subtable-wrap">
-              <table className="product-subtable">
+            <div className="product-spec-table-wrap">
+              <table className="product-subtable product-spec-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '34%' }}>Tên thông số</th>
-                    <th>Giá trị</th>
-                    <th className="admin-data-table__actions">Xóa</th>
+                    <th className="product-spec-table__col-label">Tên thông số</th>
+                    <th className="product-spec-table__col-value">Giá trị</th>
+                    <th className="product-spec-table__col-action admin-data-table__actions">
+                      Xóa
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1570,12 +1668,6 @@ function ProductFormPage() {
                           placeholder="Ví dụ: Chất liệu khung"
                           disabled={isSaving}
                         />
-                        {row.originalKey &&
-                          row.label.trim() === row.initialDisplayLabel && (
-                            <div className="product-spec-key-hint">
-                              Khóa lưu: {row.originalKey}
-                            </div>
-                          )}
                       </td>
                       <td>
                         <input

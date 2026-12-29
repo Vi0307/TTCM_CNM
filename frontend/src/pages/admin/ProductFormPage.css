@@ -222,11 +222,28 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.product-image-tile[draggable='true'] {
+  cursor: grab;
 }
 
 .product-image-tile--selected {
   border-color: var(--admin-primary);
+}
+
+.product-image-tile--dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+/* Viền nổi rõ vị trí sẽ thả khi kéo ảnh đè lên */
+.product-image-tile--drop-target {
+  border-color: var(--admin-primary);
+  border-style: dashed;
+  background-color: #eef3ff;
+  box-shadow: 0 0 0 3px rgba(20, 64, 224, 0.2);
 }
 
 .product-image-tile__preview {
@@ -420,10 +437,31 @@
   white-space: nowrap;
 }
 
-.product-spec-key-hint {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--admin-text-secondary);
+/* Khung Thông số kỹ thuật: bỏ thanh cuộn ngang thừa trên màn hình đủ rộng, chia cột gọn gàng */
+.product-spec-table-wrap {
+  width: 100%;
+  overflow-x: visible;
+}
+
+.product-spec-table {
+  table-layout: fixed;
+}
+
+.product-spec-table__col-label {
+  width: 34%;
+}
+
+.product-spec-table__col-value {
+  width: auto;
+}
+
+.product-spec-table__col-action {
+  width: 56px;
+}
+
+.product-spec-table .admin-field__input {
+  min-width: 0;
+  width: 100%;
 }
 
 .product-form-loading {
@@ -449,5 +487,14 @@
 
   .product-form-topbar__title {
     font-size: 22px;
+  }
+
+  .product-spec-table-wrap {
+    overflow-x: auto;
+  }
+
+  .product-spec-table {
+    table-layout: auto;
+    min-width: 460px;
   }
 }
