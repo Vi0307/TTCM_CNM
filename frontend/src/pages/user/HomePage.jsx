@@ -285,27 +285,10 @@ function HomePage() {
                         <button
                           type="button"
                           className="home-add-cart-btn"
-                          onClick={() => {
-                            addItem({
-                              product_variant_id: bike.id * 100 + 1,
+                          onClick={async () => {
+                            await addItem({
+                              product_id: bike.id,
                               quantity: 1,
-                              product: {
-                                id: bike.id,
-                                name: bike.name,
-                                slug: bike.slug,
-                                price: bike.price,
-                                sale_price: bike.sale_price,
-                                category_type: 'bicycle',
-                                illustration: 'road',
-                                frame_color: '#1440e0',
-                                image_url: bike.image || null,
-                              },
-                              variant: {
-                                id: bike.id * 100 + 1,
-                                size: 'M',
-                                color: 'tiêu chuẩn',
-                                stock: 10,
-                              },
                             });
                             setAddedHomeId(`bike-${bike.id}`);
                           }}
@@ -371,27 +354,10 @@ function HomePage() {
                       <button
                         type="button"
                         className="home-add-cart-btn"
-                        onClick={() => {
-                          addItem({
-                            product_variant_id: item.id * 100 + 2,
+                        onClick={async () => {
+                          await addItem({
+                            product_id: item.id,
                             quantity: 1,
-                            product: {
-                              id: item.id,
-                              name: item.name,
-                              slug: item.slug,
-                              price: item.price,
-                              sale_price: item.sale_price,
-                              category_type: 'accessory',
-                              illustration: 'helmet',
-                              frame_color: '#1440e0',
-                              image_url: item.image || null,
-                            },
-                            variant: {
-                              id: item.id * 100 + 2,
-                              size: 'M',
-                              color: 'tiêu chuẩn',
-                              stock: 15,
-                            },
                           });
                           setAddedHomeId(`acc-${item.id}`);
                         }}

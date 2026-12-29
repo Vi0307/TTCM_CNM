@@ -394,6 +394,36 @@ function ProductsPage() {
                 </nav>
               )}
             </>
+
+                    <div className="catalog-card-actions">
+                      <button
+                        type="button"
+                        className="catalog-add-cart-btn"
+                        disabled={item.stock <= 0}
+                        onClick={async () => {
+                          await addItem({
+                            product_id: item.id,
+                            quantity: 1,
+                          });
+                          setAddedId(item.id);
+                        }}
+                      >
+                        {item.stock <= 0
+                          ? 'Hết hàng'
+                          : addedId === item.id
+                            ? 'Đã thêm vào giỏ ✓'
+                            : 'Thêm vào giỏ'}
+                      </button>
+                      {addedId === item.id && (
+                        <Link to="/cart" className="catalog-view-cart-link">
+                          Xem giỏ hàng
+                        </Link>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>

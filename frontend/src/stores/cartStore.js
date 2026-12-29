@@ -1,64 +1,16 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-
-/**
- * Dữ liệu giỏ hàng mẫu đồng bộ theo schema PostgreSQL:
- * - cart_items (id, cart_id, product_variant_id, quantity)
- * - product_variants (id, product_id, size, color, stock, is_active)
- * - products (id, name, slug, price, sale_price, category_id, brand_id)
- * - categories (type: 'bicycle' | 'accessory')
- * - product_images (url, sort_order)
- */
-export const INITIAL_CART_ITEMS = [
-  {
-    id: 1,
-    product_variant_id: 101,
-    quantity: 1,
-    product: {
-      id: 3,
-      name: 'Gió R2',
-      slug: 'gio-r2',
-      price: 12900000,
-      sale_price: null,
-      category_type: 'bicycle',
-      illustration: 'road',
-      frame_color: '#1440e0',
-      image_url: null,
-    },
-    variant: {
-      id: 101,
-      size: 'M',
-      color: 'xanh dương',
-      stock: 5,
-    },
-  },
-  {
-    id: 2,
-    product_variant_id: 205,
-    quantity: 1,
-    product: {
-      id: 12,
-      name: 'Mũ bảo hiểm Lướt',
-      slug: 'mu-bao-hiem-luot',
-      price: 450000,
-      sale_price: null,
-      category_type: 'accessory',
-      illustration: 'helmet',
-      frame_color: '#1440e0',
-      image_url: null,
-    },
-    variant: {
-      id: 205,
-      size: 'M',
-      color: 'xanh dương',
-      stock: 12,
-    },
-  },
-];
+import {
+  addCartItemApi,
+  clearCartApi,
+  fetchCartApi,
+  removeCartItemApi,
+  seedDemoCartApi,
+  updateCartItemApi,
+} from '../api/cartApi.js';
 
 export function getItemUnitPrice(item) {
   const { price, sale_price: salePrice } = item.product;
-  return salePrice != null && Number(salePrice) > 0
+  return salePrice != null && Number(salePrice) > 0 && Number(salePrice) < Number(price)
     ? Number(salePrice)
     : Number(price);
 }
@@ -71,74 +23,133 @@ export function formatVariantLabel(variant) {
   return parts.join(', ');
 }
 
-export const useCartStore = create(
-  persist(
-    (set) => ({
-      items: INITIAL_CART_ITEMS,
+export const useCartStore = create((set, get) => ({
+  items: [],
+  isLoading: false,
+  hasLoaded: false,
+  error: '',
 
-      incrementQuantity: (itemId) =>
-        set((state) => ({
-          items: state.items.map((item) => {
-            if (item.id !== itemId) return item;
-            const maxStock = item.variant?.stock ?? 99;
-            if (item.quantity >= maxStock) return item;
-            return { ...item, quantity: item.quantity + 1 };
-          }),
-        })),
-
-      decrementQuantity: (itemId) =>
-        set((state) => ({
-          items: state.items.map((item) => {
-            if (item.id !== itemId) return item;
-            if (item.quantity <= 1) return item;
-            return { ...item, quantity: item.quantity - 1 };
-          }),
-        })),
-
-      removeItem: (itemId) =>
-        set((state) => ({
-          items: state.items.filter((item) => item.id !== itemId),
-        })),
-
-      addItem: (newItem) =>
-        set((state) => {
-          const existing = state.items.find(
-            (item) => item.product_variant_id === newItem.product_variant_id
-          );
-          if (existing) {
-            const maxStock = existing.variant?.stock ?? 99;
-            return {
-              items: state.items.map((item) =>
-                item.product_variant_id === newItem.product_variant_id
-                  ? {
-                      ...item,
-                      quantity: Math.min(
-                        maxStock,
-                        item.quantity + (newItem.quantity || 1)
-                      ),
-                    }
-                  : item
-              ),
-            };
-          }
-          return {
-            items: [
-              ...state.items,
-              {
-                ...newItem,
-                id: newItem.id || Date.now(),
-                quantity: newItem.quantity || 1,
-              },
-            ],
-          };
-        }),
-
-      clearCart: () => set({ items: [] }),
-
-      resetDemoCart: () => set({ items: INITIAL_CART_ITEMS }),
-    }),
-    {
-      name: 'velotech-cart-storage',
+  fetchCart: async (signal) => {
+    set({ isLoading: true, error: '' });
+    try {
+      const data = await fetchCartApi(signal);
+      set({
+        items: data.items || [],
+        isLoading: false,
+        hasLoaded: true,
+      });
+    } catch (err) {
+      if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+        return;
+      }
+      set({
+        isLoading: false,
+        hasLoaded: true,
+        error: 'Không thể tải giỏ hàng từ máy chủ.',
+      });
     }
-  )
-);
+  },
+
+  incrementQuantity: async (itemId) => {
+    const current = get().items.find((item) => item.id === itemId);
+    if (!current) return;
+    const maxStock = current.variant?.stock ?? 99;
+    if (current.quantity >= maxStock) return;
+
+    const nextQty = current.quantity + 1;
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.id === itemId ? { ...item, quantity: nextQty } : item
+      ),
+    }));
+
+    try {
+      const data = await updateCartItemApi(itemId, nextQty);
+      if (data?.items) set({ items: data.items });
+    } catch {
+      await get().fetchCart();
+    }
+  },
+
+  decrementQuantity: async (itemId) => {
+    const current = get().items.find((item) => item.id === itemId);
+    if (!current || current.quantity <= 1) return;
+
+    const nextQty = current.quantity - 1;
+    set((state) => ({
+      items: state.items.map((item) =>
+        item.id === itemId ? { ...item, quantity: nextQty } : item
+      ),
+    }));
+
+    try {
+      const data = await updateCartItemApi(itemId, nextQty);
+      if (data?.items) set({ items: data.items });
+    } catch {
+      await get().fetchCart();
+    }
+  },
+
+  removeItem: async (itemId) => {
+    set((state) => ({
+      items: state.items.filter((item) => item.id !== itemId),
+    }));
+
+    try {
+      const data = await removeCartItemApi(itemId);
+      if (data?.items) set({ items: data.items });
+    } catch {
+      await get().fetchCart();
+    }
+  },
+
+  addItem: async (payload) => {
+    const requestBody = {};
+    if (payload.product_variant_id) {
+      requestBody.product_variant_id = payload.product_variant_id;
+    } else if (payload.product?.id || payload.product_id) {
+      requestBody.product_id = payload.product?.id || payload.product_id;
+    }
+    requestBody.quantity = payload.quantity || 1;
+
+    try {
+      const data = await addCartItemApi(requestBody);
+      if (data?.items) {
+        set({ items: data.items, hasLoaded: true, error: '' });
+      }
+    } catch (err) {
+      set({
+        error:
+          err?.response?.data?.message ||
+          'Không thể thêm sản phẩm vào giỏ hàng.',
+      });
+    }
+  },
+
+  clearCart: async () => {
+    set({ items: [] });
+    try {
+      const data = await clearCartApi();
+      if (data?.items) set({ items: data.items });
+    } catch {
+      // Giữ trạng thái đã xóa trên UI
+    }
+  },
+
+  resetDemoCart: async () => {
+    set({ isLoading: true, error: '' });
+    try {
+      const data = await seedDemoCartApi();
+      set({
+        items: data?.items || [],
+        isLoading: false,
+        hasLoaded: true,
+      });
+    } catch {
+      set({
+        isLoading: false,
+        error: 'Không thể khôi phục giỏ hàng mẫu.',
+      });
+    }
+  },
+}));

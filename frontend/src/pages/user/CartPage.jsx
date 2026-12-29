@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
 import {
@@ -46,12 +47,22 @@ function CartItemThumbnail({ product }) {
 
 function CartPage() {
   const items = useCartStore((state) => state.items);
+  const isLoading = useCartStore((state) => state.isLoading);
+  const hasLoaded = useCartStore((state) => state.hasLoaded);
+  const error = useCartStore((state) => state.error);
+  const fetchCart = useCartStore((state) => state.fetchCart);
   const incrementQuantity = useCartStore((state) => state.incrementQuantity);
   const decrementQuantity = useCartStore((state) => state.decrementQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
   const resetDemoCart = useCartStore((state) => state.resetDemoCart);
 
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!hasLoaded) {
+      fetchCart();
+    }
+  }, [hasLoaded, fetchCart]);
 
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = items.reduce(
@@ -71,7 +82,17 @@ function CartPage() {
           <div className="cart-main-col">
             <h1 className="cart-title">Giỏ hàng</h1>
 
-            {items.length === 0 ? (
+            {error && (
+              <p className="cart-empty-text" role="alert">
+                {error}
+              </p>
+            )}
+
+            {isLoading && !hasLoaded ? (
+              <div className="cart-empty">
+                <p className="cart-empty-text">Đang tải giỏ hàng...</p>
+              </div>
+            ) : items.length === 0 ? (
               <div className="cart-empty">
                 <p className="cart-empty-text">
                   Giỏ hàng của bạn hiện đang trống.
