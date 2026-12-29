@@ -9,6 +9,11 @@ import CartPage from '../pages/user/CartPage.jsx';
 import CheckoutPage from '../pages/user/CheckoutPage.jsx';
 import ProductDetailPage from '../pages/user/ProductDetailPage.jsx';
 import UserProductsPage from '../pages/user/ProductsPage.jsx';
+import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
+import LoginPage from '../pages/auth/LoginPage';
+import RegisterPage from '../pages/auth/RegisterPage';
+import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
+import SocialCallbackPage from '../pages/auth/SocialCallbackPage';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
 
@@ -54,24 +59,11 @@ function AppRoutes() {
         />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
-        <Route
-          path="/login"
-          element={
-            <UserPlaceholderPage
-              title="Đăng nhập"
-              description="Trang đăng nhập tài khoản đang được hoàn thiện."
-            />
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <UserPlaceholderPage
-              title="Đăng ký"
-              description="Trang đăng ký tài khoản mới đang được hoàn thiện."
-            />
-          }
-        />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/auth/social-callback" element={<SocialCallbackPage />} />
       </Route>
 
       {/* Route lồng nhau giúp giữ cố định khung AdminLayout (sidebar) khi chuyển giữa các trang con */}
