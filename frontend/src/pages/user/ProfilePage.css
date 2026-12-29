@@ -662,3 +662,53 @@
     align-items: center;
   }
 }
+
+/* Cancel Order Modal Popup */
+.profile-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: rgba(18, 26, 38, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.profile-modal {
+  inline-size: min(440px, 100%);
+  background-color: #ffffff;
+  border-radius: 14px;
+  padding: 1.5rem;
+  box-shadow: 0 24px 48px rgba(18, 26, 38, 0.22);
+}
+
+.profile-modal-title {
+  margin: 0 0 0.65rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--shop-text-primary);
+}
+
+.profile-modal-desc {
+  margin: 0 0 1.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--shop-text-secondary);
+}
+
+.profile-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+.profile-order-action-btn--danger-solid {
+  background-color: #b42318;
+  border-color: #b42318;
+  color: #ffffff;
+}
+
+.profile-order-action-btn--danger-solid:hover:not(:disabled) {
+  background-color: #912018;
+  border-color: #912018;
+}

@@ -91,6 +91,7 @@ function ProfilePage() {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersAlert, setOrdersAlert] = useState({ type: '', text: '' });
   const [busyOrderId, setBusyOrderId] = useState(null);
+  const [cancelModalOrder, setCancelModalOrder] = useState(null);
 
   // Form đánh giá sản phẩm (inline theo order_item_id)
   const [reviewingItem, setReviewingItem] = useState(null); // { orderId, itemId, productName }
@@ -161,8 +162,9 @@ function ProfilePage() {
     return () => controller.abort();
   }, [activeTab, orderStatusFilter, loadOrders]);
 
-  async function handleCancelOrder(orderId) {
-    if (!window.confirm(`Bạn có chắc muốn hủy đơn hàng #${orderId}?`)) return;
+  async function confirmCancelOrder() {
+    if (!cancelModalOrder) return;
+    const orderId = cancelModalOrder.id;
     setOrdersAlert({ type: '', text: '' });
     setBusyOrderId(orderId);
     try {
@@ -171,12 +173,14 @@ function ProfilePage() {
         type: 'success',
         text: res.message || `Đã hủy đơn hàng #${orderId}.`,
       });
+      setCancelModalOrder(null);
       await loadOrders(orderStatusFilter);
     } catch (err) {
       setOrdersAlert({
         type: 'error',
         text: err.response?.data?.message || 'Không thể hủy đơn hàng.',
       });
+      setCancelModalOrder(null);
     } finally {
       setBusyOrderId(null);
     }
@@ -688,13 +692,9 @@ function ProfilePage() {
                               type="button"
                               className="profile-order-action-btn profile-order-action-btn--danger"
                               disabled={busyOrderId === selectedOrder.id}
-                              onClick={() =>
-                                handleCancelOrder(selectedOrder.id)
-                              }
+                              onClick={() => setCancelModalOrder(selectedOrder)}
                             >
-                              {busyOrderId === selectedOrder.id
-                                ? 'Đang hủy...'
-                                : 'Hủy đơn hàng'}
+                              Hủy đơn hàng
                             </button>
                           )}
 
@@ -925,6 +925,54 @@ function ProfilePage() {
           </form>
         )}
       </div>
+
+      {cancelModalOrder && (
+        <div
+          className="profile-modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!busyOrderId) setCancelModalOrder(null);
+          }}
+        >
+          <div
+            className="profile-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cancel-order-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="cancel-order-modal-title" className="profile-modal-title">
+              Xác nhận hủy đơn hàng #{cancelModalOrder.id}
+            </h2>
+            <p className="profile-modal-desc">
+              Bạn có chắc chắn muốn hủy đơn hàng{' '}
+              <strong>#{cancelModalOrder.id}</strong> (tổng tiền{' '}
+              <strong>{formatVnd(cancelModalOrder.total)}</strong>)? Thao tác
+              này không thể hoàn tác.
+            </p>
+            <div className="profile-modal-actions">
+              <button
+                type="button"
+                className="profile-order-action-btn profile-order-action-btn--ghost"
+                disabled={Boolean(busyOrderId)}
+                onClick={() => setCancelModalOrder(null)}
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                className="profile-order-action-btn profile-order-action-btn--danger-solid"
+                disabled={busyOrderId === cancelModalOrder.id}
+                onClick={confirmCancelOrder}
+              >
+                {busyOrderId === cancelModalOrder.id
+                  ? 'Đang hủy...'
+                  : 'Xác nhận hủy'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
