@@ -8,3 +8,10 @@ export async function fetchProducts(params = {}, signal) {
     filters: { categories: [], brands: [] },
   };
 }
+
+export async function fetchProductDetail(slug, signal) {
+  const response = await axiosClient.get(`/products/${encodeURIComponent(slug)}`, {
+    signal,
+  });
+  return response.data?.data ?? null;
+}

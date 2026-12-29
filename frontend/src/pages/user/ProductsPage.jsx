@@ -152,7 +152,9 @@ function ProductsPage() {
       return;
     }
     setPage(nextPage);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (window.scrollY > 120) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }
 
   return (
@@ -301,7 +303,7 @@ function ProductsPage() {
             </div>
           ) : (
             <>
-              <div className={`catalog-grid ${isLoading ? 'is-updating' : ''}`}>
+              <div className="catalog-grid">
                 {products.map((item) => {
                   const hasSale =
                     item.sale_price !== null && item.sale_price < item.price;
@@ -325,7 +327,6 @@ function ProductsPage() {
                               src={resolveAssetUrl(item.image)}
                               alt={item.name}
                               className="catalog-img"
-                              loading="lazy"
                             />
                           ) : item.type === 'bicycle' ? (
                             <BikeSvg

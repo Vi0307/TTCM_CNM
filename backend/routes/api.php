@@ -11,6 +11,7 @@ Route::get('/health', fn () => response()->json(['status' => 'ok']));
 Route::get('/home', [HomeController::class, 'index']);
 Route::get('/navigation', [HomeController::class, 'navigation']);
 Route::get('/products', [ProductController::class, 'index']);
+Route::get('/products/{slug}', [ProductController::class, 'show']);
 
 Route::get('/cart', [CartController::class, 'index']);
 Route::post('/cart/items', [CartController::class, 'store']);
