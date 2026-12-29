@@ -6,6 +6,8 @@ const useAuthStore = create((set) => ({
   token: localStorage.getItem('auth_token') || null,
   loading: false,
 
+  setUser: (user) => set({ user }),
+
   setToken: (token) => {
     if (token) {
       localStorage.setItem('auth_token', token);

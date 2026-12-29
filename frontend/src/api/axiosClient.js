@@ -20,7 +20,10 @@ const axiosClient = axios.create({
 
 axiosClient.interceptors.request.use((config) => {
   // TODO: Đồng bộ tên khóa token sau khi Hải hoàn thiện luồng đăng nhập Sanctum.
-  const token = localStorage.getItem('token') || localStorage.getItem('access_token');
+  const token =
+    localStorage.getItem('auth_token') ||
+    localStorage.getItem('token') ||
+    localStorage.getItem('access_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
