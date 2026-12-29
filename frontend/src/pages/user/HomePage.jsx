@@ -229,11 +229,11 @@ function HomePage() {
 
           {apiError && <p className="home-api-error">{apiError}</p>}
 
-          <div className="product-grid">
+          <div className="home-product-grid">
             {isLoading
               ? [1, 2, 3, 4].map((skeleton) => (
-                  <div key={skeleton} className="product-card product-card--skeleton">
-                    <div className="product-thumb" />
+                  <div key={skeleton} className="home-product-card home-product-card--skeleton">
+                    <div className="home-product-thumb" />
                     <div className="skeleton-line skeleton-line--sm" />
                     <div className="skeleton-line skeleton-line--lg" />
                   </div>
@@ -247,32 +247,32 @@ function HomePage() {
                     <Link
                       key={bike.id}
                       to={`/products?highlight=${bike.slug}`}
-                      className="product-card"
+                      className="home-product-card"
                     >
-                      <div className="product-thumb">
+                      <div className="home-product-thumb">
                         {bike.image ? (
                           <img
                             src={resolveAssetUrl(bike.image)}
                             alt={bike.name}
-                            className="product-img"
+                            className="home-product-img"
                             loading="lazy"
                           />
                         ) : (
                           <BikeSvg
                             variant="city"
                             frameColor="#1440e0"
-                            className="product-svg"
+                            className="home-product-svg"
                           />
                         )}
                       </div>
-                      <p className="product-brand">{bike.brand}</p>
-                      <h3 className="product-name">{bike.name}</h3>
-                      <div className="product-price-row">
-                        <span className="product-price">
+                      <p className="home-product-brand">{bike.brand}</p>
+                      <h3 className="home-product-name">{bike.name}</h3>
+                      <div className="home-product-price-row">
+                        <span className="home-product-price">
                           {formatVnd(displayPrice)}
                         </span>
                         {hasSale && (
-                          <span className="product-old-price">
+                          <span className="home-product-old-price">
                             {formatVnd(bike.price)}
                           </span>
                         )}
