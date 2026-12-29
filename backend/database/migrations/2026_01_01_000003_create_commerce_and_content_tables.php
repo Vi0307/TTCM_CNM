@@ -79,7 +79,9 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        DB::statement('ALTER TABLE reviews ADD CONSTRAINT chk_reviews_rating CHECK (rating >= 1 AND rating <= 5)');
+        if (config('database.default') === 'pgsql') {
+            DB::statement('ALTER TABLE reviews ADD CONSTRAINT chk_reviews_rating CHECK (rating >= 1 AND rating <= 5)');
+        }
 
         Schema::create('banners', function (Blueprint $table) {
             $table->id();
