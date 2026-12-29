@@ -33,9 +33,11 @@ return new class extends Migration
             $table->unique(['document_id', 'chunk_index']);
         });
 
-        DB::statement('ALTER TABLE document_chunks ADD COLUMN embedding vector(1536)');
-        DB::statement('ALTER TABLE document_chunks ADD COLUMN search_vector tsvector');
-        DB::statement('CREATE INDEX idx_document_chunks_search_vector ON document_chunks USING GIN (search_vector)');
+        if (config('database.default') === 'pgsql') {
+            DB::statement('ALTER TABLE document_chunks ADD COLUMN embedding vector(1536)');
+            DB::statement('ALTER TABLE document_chunks ADD COLUMN search_vector tsvector');
+            DB::statement('CREATE INDEX idx_document_chunks_search_vector ON document_chunks USING GIN (search_vector)');
+        }
     }
 
     public function down(): void
