@@ -1,0 +1,342 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  formatVariantLabel,
+  getItemUnitPrice,
+  useCartStore,
+} from '../../stores/cartStore.js';
+import './CheckoutPage.css';
+
+function formatVnd(amount) {
+  return `${new Intl.NumberFormat('vi-VN').format(amount)} ₫`;
+}
+
+function CheckoutPage() {
+  const items = useCartStore((state) => state.items);
+  const clearCart = useCartStore((state) => state.clearCart);
+  const resetDemoCart = useCartStore((state) => state.resetDemoCart);
+
+  const [form, setForm] = useState({
+    receiver_name: '',
+    phone: '',
+    address: '',
+    note: '',
+    payment_method: 'stripe', // 'stripe' | 'cod'
+  });
+  const [errors, setErrors] = useState({});
+  const [submittedOrder, setSubmittedOrder] = useState(null);
+
+  const totalAmount = items.reduce(
+    (sum, item) => sum + getItemUnitPrice(item) * item.quantity,
+    0
+  );
+
+  function handleChange(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: '' }));
+    }
+  }
+
+  function validate() {
+    const nextErrors = {};
+    if (!form.receiver_name.trim()) {
+      nextErrors.receiver_name = 'Vui lòng nhập họ và tên người nhận.';
+    }
+    if (!form.phone.trim()) {
+      nextErrors.phone = 'Vui lòng nhập số điện thoại.';
+    } else if (!/^[0-9+\s.-]{9,15}$/.test(form.phone.trim())) {
+      nextErrors.phone = 'Số điện thoại chưa đúng định dạng.';
+    }
+    if (!form.address.trim()) {
+      nextErrors.address = 'Vui lòng nhập địa chỉ nhận hàng.';
+    }
+    return nextErrors;
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (items.length === 0) return;
+
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    const orderPayload = {
+      id: Math.floor(100000 + Math.random() * 900000),
+      receiver_name: form.receiver_name.trim(),
+      phone: form.phone.trim(),
+      address: form.address.trim(),
+      note: form.note.trim() || null,
+      payment_method: form.payment_method,
+      status: 'pending',
+      total: totalAmount,
+      items: items.map((item) => ({
+        product_variant_id: item.product_variant_id,
+        product_name: item.product.name,
+        size: item.variant?.size || '',
+        color: item.variant?.color || '',
+        price: getItemUnitPrice(item),
+        quantity: item.quantity,
+      })),
+    };
+
+    clearCart();
+    setSubmittedOrder(orderPayload);
+  }
+
+  if (submittedOrder) {
+    return (
+      <section className="checkout-page">
+        <div className="shop-container">
+          <div className="checkout-success-card">
+            <h1 className="checkout-success-title">
+              Đặt hàng thành công #{submittedOrder.id}
+            </h1>
+            <p className="checkout-success-desc">
+              {submittedOrder.payment_method === 'stripe'
+                ? 'Đơn hàng đã được ghi nhận (chế độ mô phỏng Stripe trước khi nối API).'
+                : 'Đơn hàng đã được ghi nhận với hình thức thanh toán tiền mặt khi nhận hàng (COD).'}
+            </p>
+            <div className="checkout-success-meta">
+              <p>
+                <strong>Người nhận:</strong> {submittedOrder.receiver_name} —{' '}
+                {submittedOrder.phone}
+              </p>
+              <p>
+                <strong>Địa chỉ:</strong> {submittedOrder.address}
+              </p>
+              <p>
+                <strong>Tổng cộng:</strong> {formatVnd(submittedOrder.total)}
+              </p>
+            </div>
+            <div className="checkout-success-actions">
+              <Link to="/products" className="checkout-submit-btn checkout-success-btn">
+                Tiếp tục mua sắm
+              </Link>
+              <Link to="/orders" className="checkout-back-link">
+                Xem đơn hàng của tôi
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="checkout-page">
+      <div className="shop-container">
+        <h1 className="checkout-title">Đặt hàng</h1>
+
+        {items.length === 0 ? (
+          <div className="checkout-empty">
+            <p>Giỏ hàng của bạn đang trống, chưa thể đặt hàng.</p>
+            <div className="checkout-empty-actions">
+              <Link to="/products" className="checkout-empty-btn">
+                Chọn sản phẩm
+              </Link>
+              <button
+                type="button"
+                className="checkout-empty-reset"
+                onClick={resetDemoCart}
+              >
+                Khôi phục giỏ hàng mẫu
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form className="checkout-layout" onSubmit={handleSubmit} noValidate>
+            <div className="checkout-form-col">
+              <section className="checkout-section">
+                <h2 className="checkout-section-title">Người nhận</h2>
+
+                <div className="checkout-row-2">
+                  <div className="checkout-field">
+                    <label htmlFor="receiver_name" className="checkout-label">
+                      Họ và tên
+                    </label>
+                    <input
+                      id="receiver_name"
+                      type="text"
+                      className={`checkout-input ${errors.receiver_name ? 'is-error' : ''}`}
+                      value={form.receiver_name}
+                      onChange={(e) =>
+                        handleChange('receiver_name', e.target.value)
+                      }
+                      autoComplete="name"
+                    />
+                    {errors.receiver_name && (
+                      <p className="checkout-error-msg">
+                        {errors.receiver_name}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="checkout-field">
+                    <label htmlFor="phone" className="checkout-label">
+                      Số điện thoại
+                    </label>
+                    <input
+                      id="phone"
+                      type="tel"
+                      className={`checkout-input ${errors.phone ? 'is-error' : ''}`}
+                      value={form.phone}
+                      onChange={(e) => handleChange('phone', e.target.value)}
+                      autoComplete="tel"
+                    />
+                    {errors.phone && (
+                      <p className="checkout-error-msg">{errors.phone}</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="checkout-field">
+                  <label htmlFor="address" className="checkout-label">
+                    Địa chỉ nhận hàng
+                  </label>
+                  <input
+                    id="address"
+                    type="text"
+                    className={`checkout-input ${errors.address ? 'is-error' : ''}`}
+                    placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố"
+                    value={form.address}
+                    onChange={(e) => handleChange('address', e.target.value)}
+                    autoComplete="street-address"
+                  />
+                  {errors.address && (
+                    <p className="checkout-error-msg">{errors.address}</p>
+                  )}
+                </div>
+
+                <div className="checkout-field">
+                  <label htmlFor="note" className="checkout-label">
+                    Ghi chú (không bắt buộc)
+                  </label>
+                  <textarea
+                    id="note"
+                    rows={3}
+                    className="checkout-textarea"
+                    placeholder="Ví dụ: gọi trước khi giao"
+                    value={form.note}
+                    onChange={(e) => handleChange('note', e.target.value)}
+                  />
+                </div>
+              </section>
+
+              <section className="checkout-section">
+                <h2 className="checkout-section-title">Thanh toán</h2>
+
+                <div className="checkout-payment-list">
+                  <label
+                    className={`checkout-payment-option ${
+                      form.payment_method === 'stripe' ? 'is-selected' : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment_method"
+                      value="stripe"
+                      checked={form.payment_method === 'stripe'}
+                      onChange={() => handleChange('payment_method', 'stripe')}
+                      className="checkout-radio"
+                    />
+                    <div>
+                      <p className="checkout-payment-name">Thẻ ngân hàng</p>
+                      <p className="checkout-payment-desc">
+                        Chuyển sang trang thanh toán Stripe
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`checkout-payment-option ${
+                      form.payment_method === 'cod' ? 'is-selected' : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="payment_method"
+                      value="cod"
+                      checked={form.payment_method === 'cod'}
+                      onChange={() => handleChange('payment_method', 'cod')}
+                      className="checkout-radio"
+                    />
+                    <div>
+                      <p className="checkout-payment-name">
+                        Tiền mặt khi nhận hàng
+                      </p>
+                      <p className="checkout-payment-desc">
+                        Trả cho người giao hàng
+                      </p>
+                    </div>
+                  </label>
+                </div>
+              </section>
+            </div>
+
+            <aside className="checkout-summary-col" aria-label="Tóm tắt đơn hàng">
+              <div className="checkout-summary-card">
+                <h2 className="checkout-summary-title">Đơn hàng</h2>
+
+                <ul className="checkout-summary-items">
+                  {items.map((item) => {
+                    const lineTotal = getItemUnitPrice(item) * item.quantity;
+                    const variantLabel = formatVariantLabel(item.variant);
+                    const unitWord =
+                      item.product.category_type === 'bicycle'
+                        ? 'chiếc'
+                        : 'cái';
+                    const metaText = [
+                      variantLabel,
+                      `${item.quantity} ${unitWord}`,
+                    ]
+                      .filter(Boolean)
+                      .join(', ');
+
+                    return (
+                      <li key={item.id} className="checkout-summary-item">
+                        <div className="checkout-summary-item-info">
+                          <p className="checkout-summary-item-name">
+                            {item.product.name}
+                          </p>
+                          <p className="checkout-summary-item-meta">
+                            {metaText}
+                          </p>
+                        </div>
+                        <span className="checkout-summary-item-price">
+                          {formatVnd(lineTotal)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className="checkout-summary-divider" />
+
+                <div className="checkout-summary-total-row">
+                  <span className="checkout-summary-total-label">
+                    Tổng cộng
+                  </span>
+                  <span className="checkout-summary-total-value">
+                    {formatVnd(totalAmount)}
+                  </span>
+                </div>
+
+                <button type="submit" className="checkout-submit-btn">
+                  {form.payment_method === 'stripe'
+                    ? 'Thanh toán bằng thẻ'
+                    : 'Đặt hàng'}
+                </button>
+              </div>
+            </aside>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export default CheckoutPage;

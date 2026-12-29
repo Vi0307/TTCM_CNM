@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
 import {
   AccessorySvg,
@@ -52,7 +51,7 @@ function CartPage() {
   const removeItem = useCartStore((state) => state.removeItem);
   const resetDemoCart = useCartStore((state) => state.resetDemoCart);
 
-  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const navigate = useNavigate();
 
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = items.reduce(
@@ -62,7 +61,7 @@ function CartPage() {
 
   function handleCheckout() {
     if (items.length === 0) return;
-    setCheckoutNotice(true);
+    navigate('/checkout');
   }
 
   return (
@@ -179,13 +178,6 @@ function CartPage() {
               >
                 Đặt hàng
               </button>
-
-              {checkoutNotice && (
-                <p className="cart-checkout-notice" role="status">
-                  Đã sẵn sàng đặt {totalCount} sản phẩm ({formatVnd(totalAmount)}).
-                  Chức năng thanh toán sẽ kết nối khi hoàn thiện API đơn hàng.
-                </p>
-              )}
 
               <Link to="/products" className="cart-continue-link">
                 Mua thêm
