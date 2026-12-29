@@ -1,5 +1,14 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { resolveAssetUrl } from '../../api/axiosClient.js';
+import {
+  createOrderApi,
+  verifyStripeSessionApi,
+} from '../../api/orderApi.js';
+import {
+  AccessorySvg,
+  BikeSvg,
+} from '../../components/product/BikeIllustrations.jsx';
 import {
   formatVariantLabel,
   getItemUnitPrice,
@@ -13,7 +22,9 @@ function formatVnd(amount) {
 
 function CheckoutPage() {
   const items = useCartStore((state) => state.items);
-  const clearCart = useCartStore((state) => state.clearCart);
+  const isLoading = useCartStore((state) => state.isLoading);
+  const hasLoaded = useCartStore((state) => state.hasLoaded);
+  const fetchCart = useCartStore((state) => state.fetchCart);
   const resetDemoCart = useCartStore((state) => state.resetDemoCart);
 
   const [form, setForm] = useState({
@@ -24,7 +35,56 @@ function CheckoutPage() {
     payment_method: 'stripe', // 'stripe' | 'cod'
   });
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState(null);
+  const [stripeResult, setStripeResult] = useState(null);
+  const [isVerifyingStripe, setIsVerifyingStripe] = useState(false);
+
+  const [searchParams] = useSearchParams();
+  const stripeStatus = searchParams.get('stripe_status');
+  const stripeSessionId = searchParams.get('session_id');
+  const returnedOrderId = searchParams.get('order_id');
+
+  // Khi Stripe chuyển hướng người dùng quay lại trang /checkout kèm query params:
+  // - stripe_status=success&session_id=... -> Gọi Backend xác nhận giao dịch đã paid
+  // - stripe_status=cancel -> Báo người dùng đã hủy thanh toán trên Stripe
+  useEffect(() => {
+    if (stripeStatus !== 'success' || !stripeSessionId) return;
+
+    const controller = new AbortController();
+    async function verifyPayment() {
+      setIsVerifyingStripe(true);
+      setSubmitError('');
+      try {
+        const result = await verifyStripeSessionApi(
+          stripeSessionId,
+          controller.signal
+        );
+        setStripeResult(result);
+        await fetchCart();
+      } catch (err) {
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+          return;
+        }
+        setSubmitError(
+          err?.response?.data?.message ||
+            'Không thể xác minh trạng thái thanh toán Stripe.'
+        );
+      } finally {
+        setIsVerifyingStripe(false);
+      }
+    }
+
+    verifyPayment();
+    return () => controller.abort();
+  }, [stripeStatus, stripeSessionId, fetchCart]);
+
+  useEffect(() => {
+    if (!hasLoaded) {
+      fetchCart();
+    }
+  }, [hasLoaded, fetchCart]);
 
   const totalAmount = items.reduce(
     (sum, item) => sum + getItemUnitPrice(item) * item.quantity,
@@ -54,9 +114,9 @@ function CheckoutPage() {
     return nextErrors;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    if (items.length === 0) return;
+    if (items.length === 0 || isSubmitting) return;
 
     const nextErrors = validate();
     if (Object.keys(nextErrors).length > 0) {
@@ -64,29 +124,104 @@ function CheckoutPage() {
       return;
     }
 
-    const orderPayload = {
-      id: Math.floor(100000 + Math.random() * 900000),
-      receiver_name: form.receiver_name.trim(),
-      phone: form.phone.trim(),
-      address: form.address.trim(),
-      note: form.note.trim() || null,
-      payment_method: form.payment_method,
-      status: 'pending',
-      total: totalAmount,
-      items: items.map((item) => ({
-        product_variant_id: item.product_variant_id,
-        product_name: item.product.name,
-        size: item.variant?.size || '',
-        color: item.variant?.color || '',
-        price: getItemUnitPrice(item),
-        quantity: item.quantity,
-      })),
-    };
+    setIsSubmitting(true);
+    setSubmitError('');
 
-    clearCart();
-    setSubmittedOrder(orderPayload);
+    try {
+      const createdOrder = await createOrderApi({
+        receiver_name: form.receiver_name.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        note: form.note.trim() || null,
+        payment_method: form.payment_method,
+      });
+
+      // Nếu chọn thanh toán bằng thẻ (Stripe) và Backend trả về link Checkout của Stripe
+      // -> Chuyển hướng trình duyệt sang trang thanh toán an toàn do Stripe host
+      if (form.payment_method === 'stripe' && createdOrder?.checkout_url) {
+        window.location.href = createdOrder.checkout_url;
+        return;
+      }
+
+      await fetchCart();
+      setSubmittedOrder(createdOrder);
+    } catch (err) {
+      const serverErrors = err?.response?.data?.errors;
+      if (serverErrors) {
+        const mapped = {};
+        for (const [key, msgs] of Object.entries(serverErrors)) {
+          if (Array.isArray(msgs) && msgs.length > 0) mapped[key] = msgs[0];
+        }
+        setErrors((prev) => ({ ...prev, ...mapped }));
+      }
+      setSubmitError(
+        err?.response?.data?.message ||
+          'Không thể tạo đơn hàng. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
+  // Trường hợp 1: Đang xác minh hoặc vừa thanh toán Stripe thành công khi quay về từ Stripe Checkout
+  if (isVerifyingStripe) {
+    return (
+      <section className="checkout-page">
+        <div className="shop-container">
+          <div className="checkout-success-card">
+            <h1 className="checkout-success-title">
+              Đang xác nhận thanh toán Stripe...
+            </h1>
+            <p className="checkout-success-desc">
+              Vui lòng đợi trong giây lát, hệ thống đang đồng bộ trạng thái đơn hàng.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (stripeResult) {
+    return (
+      <section className="checkout-page">
+        <div className="shop-container">
+          <div className="checkout-success-card">
+            <h1 className="checkout-success-title">
+              Thanh toán Stripe thành công #{stripeResult.order_id}
+            </h1>
+            <p className="checkout-success-desc">
+              Giao dịch qua thẻ ngân hàng đã được xác nhận và đơn hàng đang được xử lý.
+            </p>
+            <div className="checkout-success-meta">
+              <p>
+                <strong>Trạng thái đơn hàng:</strong> {stripeResult.order_status}
+              </p>
+              <p>
+                <strong>Trạng thái thanh toán:</strong> {stripeResult.payment_status}
+              </p>
+              <p>
+                <strong>Số tiền đã thanh toán:</strong>{' '}
+                {formatVnd(stripeResult.amount)}
+              </p>
+            </div>
+            <div className="checkout-success-actions">
+              <Link
+                to="/products"
+                className="checkout-submit-btn checkout-success-btn"
+              >
+                Tiếp tục mua sắm
+              </Link>
+              <Link to="/orders" className="checkout-back-link">
+                Xem đơn hàng của tôi
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // Trường hợp 2: Đặt hàng COD thành công
   if (submittedOrder) {
     return (
       <section className="checkout-page">
@@ -131,7 +266,19 @@ function CheckoutPage() {
       <div className="shop-container">
         <h1 className="checkout-title">Đặt hàng</h1>
 
-        {items.length === 0 ? (
+        {stripeStatus === 'cancel' && (
+          <p className="checkout-submit-error" role="status">
+            Bạn đã hủy thanh toán trên Stripe
+            {returnedOrderId ? ` cho đơn hàng #${returnedOrderId}` : ''}. Bạn có
+            thể đặt lại hoặc chọn hình thức thanh toán khác.
+          </p>
+        )}
+
+        {isLoading && !hasLoaded ? (
+          <div className="checkout-empty">
+            <p>Đang tải thông tin đơn hàng...</p>
+          </div>
+        ) : items.length === 0 ? (
           <div className="checkout-empty">
             <p>Giỏ hàng của bạn đang trống, chưa thể đặt hàng.</p>
             <div className="checkout-empty-actions">
@@ -298,6 +445,26 @@ function CheckoutPage() {
 
                     return (
                       <li key={item.id} className="checkout-summary-item">
+                        <div className="checkout-summary-thumb">
+                          {item.product.image_url ? (
+                            <img
+                              src={resolveAssetUrl(item.product.image_url)}
+                              alt={item.product.name}
+                              className="checkout-summary-img"
+                            />
+                          ) : item.product.category_type === 'accessory' ? (
+                            <AccessorySvg
+                              type={item.product.illustration || 'helmet'}
+                              className="checkout-summary-svg"
+                            />
+                          ) : (
+                            <BikeSvg
+                              variant={item.product.illustration || 'road'}
+                              frameColor={item.product.frame_color || '#1440e0'}
+                              className="checkout-summary-svg"
+                            />
+                          )}
+                        </div>
                         <div className="checkout-summary-item-info">
                           <p className="checkout-summary-item-name">
                             {item.product.name}
@@ -325,10 +492,22 @@ function CheckoutPage() {
                   </span>
                 </div>
 
-                <button type="submit" className="checkout-submit-btn">
-                  {form.payment_method === 'stripe'
-                    ? 'Thanh toán bằng thẻ'
-                    : 'Đặt hàng'}
+                {submitError && (
+                  <p className="checkout-submit-error" role="alert">
+                    {submitError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="checkout-submit-btn"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? 'Đang xử lý...'
+                    : form.payment_method === 'stripe'
+                      ? 'Thanh toán bằng thẻ'
+                      : 'Đặt hàng'}
                 </button>
               </div>
             </aside>

@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Cấu hình Stripe lấy từ backend/.env để tạo Checkout Session và xác thực Webhook
+    'stripe' => [
+        'key' => env('STRIPE_KEY'),
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
 ];
