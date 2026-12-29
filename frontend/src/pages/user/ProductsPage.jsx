@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { resolveAssetUrl } from '../../api/axiosClient.js';
+import { fetchProducts } from '../../api/productApi.js';
 import {
   AccessorySvg,
   BikeSvg,
@@ -7,292 +9,19 @@ import {
 import { useCartStore } from '../../stores/cartStore.js';
 import './ProductsPage.css';
 
-const BICYCLE_CATEGORIES = [
-  { slug: 'xe-dap-dia-hinh', name: 'Xe đạp địa hình' },
-  { slug: 'xe-dap-dua', name: 'Xe đạp đua' },
-  { slug: 'xe-dap-duong-pho', name: 'Xe đạp đường phố' },
-  { slug: 'xe-dap-gap', name: 'Xe đạp gấp' },
-];
-
-const ACCESSORY_CATEGORIES = [
-  { slug: 'bo-khung', name: 'Bộ khung' },
-  { slug: 'bo-phanh', name: 'Bộ phanh' },
-  { slug: 'bo-truyen-dong', name: 'Bộ truyền động' },
-  { slug: 'ghi-dong', name: 'Ghi đông' },
-];
-
-const BICYCLE_BRANDS = [
-  { slug: 'merida', name: 'Merida' },
-  { slug: 'chevaux', name: 'Chevaux' },
-  { slug: 'calli', name: 'Calli' },
-  { slug: 'dahon', name: 'Dahon' },
-];
-
-const ACCESSORY_BRANDS = [
-  { slug: 'shimano', name: 'Shimano' },
-  { slug: 'quick', name: 'Quick' },
-  { slug: 'nesto', name: 'Nesto' },
-  { slug: 'promax', name: 'Promax' },
-];
+const PER_PAGE = 9; // 3 cột x 3 dòng mỗi trang
 
 const PRICE_RANGES = [
-  { id: 'under-5', label: 'Dưới 5 triệu', min: 0, max: 5_000_000 },
-  { id: '5-to-15', label: '5 đến 15 triệu', min: 5_000_000, max: 15_000_000 },
-  { id: 'over-15', label: 'Trên 15 triệu', min: 15_000_000, max: Infinity },
-];
-
-const MOCK_PRODUCTS = [
-  {
-    id: 1,
-    type: 'bicycle',
-    brand: 'Merida',
-    brandSlug: 'merida',
-    categorySlug: 'xe-dap-dia-hinh',
-    name: 'Merida Warrior 300',
-    slug: 'xe-dap-dia-hinh-merida-warrior-300',
-    price: 8990000,
-    salePrice: null,
-    stock: 8,
-    variant: 'mtb',
-    color: '#1440e0',
-  },
-  {
-    id: 2,
-    type: 'bicycle',
-    brand: 'Merida',
-    brandSlug: 'merida',
-    categorySlug: 'xe-dap-dia-hinh',
-    name: 'Merida Warrior 500',
-    slug: 'xe-dap-dia-hinh-merida-warrior-500',
-    price: 11390000,
-    salePrice: 10490000,
-    stock: 2,
-    variant: 'mtb',
-    color: '#dc4b2a',
-  },
-  {
-    id: 3,
-    type: 'bicycle',
-    brand: 'Calli',
-    brandSlug: 'calli',
-    categorySlug: 'xe-dap-dia-hinh',
-    name: 'Calli 5900',
-    slug: 'xe-dap-dia-hinh-calli-5900',
-    price: 7400000,
-    salePrice: null,
-    stock: 5,
-    variant: 'mtb',
-    color: '#2c6b4f',
-  },
-  {
-    id: 4,
-    type: 'bicycle',
-    brand: 'Merida',
-    brandSlug: 'merida',
-    categorySlug: 'xe-dap-dua',
-    name: 'Merida Scultura 6000',
-    slug: 'xe-dap-dua-merida-scultura-6000',
-    price: 28900000,
-    salePrice: 25900000,
-    stock: 4,
-    variant: 'road',
-    color: '#1440e0',
-  },
-  {
-    id: 5,
-    type: 'bicycle',
-    brand: 'Calli',
-    brandSlug: 'calli',
-    categorySlug: 'xe-dap-dua',
-    name: 'Calli Super R-One',
-    slug: 'xe-dap-dua-calli-super-r-one',
-    price: 12900000,
-    salePrice: null,
-    stock: 6,
-    variant: 'road',
-    color: '#1e293b',
-  },
-  {
-    id: 6,
-    type: 'bicycle',
-    brand: 'Calli',
-    brandSlug: 'calli',
-    categorySlug: 'xe-dap-duong-pho',
-    name: 'Calli S4000',
-    slug: 'xe-dap-calli-s4000',
-    price: 5990000,
-    salePrice: 5490000,
-    stock: 10,
-    variant: 'city',
-    color: '#2c6b4f',
-  },
-  {
-    id: 7,
-    type: 'bicycle',
-    brand: 'Chevaux',
-    brandSlug: 'chevaux',
-    categorySlug: 'xe-dap-duong-pho',
-    name: 'Chevaux AK Pro',
-    slug: 'xe-dap-chevaux-ak-pro',
-    price: 8200000,
-    salePrice: null,
-    stock: 7,
-    variant: 'city',
-    color: '#1440e0',
-  },
-  {
-    id: 8,
-    type: 'bicycle',
-    brand: 'Chevaux',
-    brandSlug: 'chevaux',
-    categorySlug: 'xe-dap-duong-pho',
-    name: 'Chevaux TK Pro',
-    slug: 'xe-dap-chevaux-tk-pro',
-    price: 6850000,
-    salePrice: null,
-    stock: 3,
-    variant: 'city',
-    color: '#dc4b2a',
-  },
-  {
-    id: 9,
-    type: 'bicycle',
-    brand: 'Dahon',
-    brandSlug: 'dahon',
-    categorySlug: 'xe-dap-gap',
-    name: 'Dahon K3 2027',
-    slug: 'xe-dap-gap-dahon-k3-2027',
-    price: 14500000,
-    salePrice: null,
-    stock: 5,
-    variant: 'kids',
-    color: '#e5a91a',
-  },
-  {
-    id: 10,
-    type: 'bicycle',
-    brand: 'Dahon',
-    brandSlug: 'dahon',
-    categorySlug: 'xe-dap-gap',
-    name: 'Dahon Dream D6',
-    slug: 'xe-dap-gap-dahon-dream-d6',
-    price: 4650000,
-    salePrice: null,
-    stock: 9,
-    variant: 'kids',
-    color: '#1440e0',
-  },
-  {
-    id: 11,
-    type: 'bicycle',
-    brand: 'Dahon',
-    brandSlug: 'dahon',
-    categorySlug: 'xe-dap-gap',
-    name: 'Dahon Boardwalk D8',
-    slug: 'xe-dap-gap-dahon-boardwalk-d8',
-    price: 11900000,
-    salePrice: null,
-    stock: 2,
-    variant: 'kids',
-    color: '#2c6b4f',
-  },
-  {
-    id: 12,
-    type: 'bicycle',
-    brand: 'Merida',
-    brandSlug: 'merida',
-    categorySlug: 'xe-dap-dua',
-    name: 'Merida Scultura 8000',
-    slug: 'xe-dap-dua-merida-scultura-8000',
-    price: 34500000,
-    salePrice: null,
-    stock: 0,
-    variant: 'road',
-    color: '#dc4b2a',
-  },
-  // Phụ tùng mẫu
-  {
-    id: 101,
-    type: 'accessory',
-    brand: 'Nesto',
-    brandSlug: 'nesto',
-    categorySlug: 'bo-khung',
-    name: 'Khung Carbon Nesto Ostrich',
-    slug: 'khung-carbon-nesto-ostrich',
-    price: 16500000,
-    salePrice: null,
-    stock: 4,
-    accessoryType: 'helmet',
-  },
-  {
-    id: 102,
-    type: 'accessory',
-    brand: 'Quick',
-    brandSlug: 'quick',
-    categorySlug: 'bo-khung',
-    name: 'Bộ Khung Quick Blade T1000',
-    slug: 'bo-khung-quick-blade-t1000',
-    price: 14200000,
-    salePrice: 12900000,
-    stock: 2,
-    accessoryType: 'helmet',
-  },
-  {
-    id: 103,
-    type: 'accessory',
-    brand: 'Shimano',
-    brandSlug: 'shimano',
-    categorySlug: 'bo-phanh',
-    name: 'Bộ Phanh Dầu Shimano MT200',
-    slug: 'bo-phanh-dau-shimano-mt200',
-    price: 1150000,
-    salePrice: null,
-    stock: 15,
-    accessoryType: 'lock',
-  },
-  {
-    id: 104,
-    type: 'accessory',
-    brand: 'Shimano',
-    brandSlug: 'shimano',
-    categorySlug: 'bo-phanh',
-    name: 'Bộ Phanh Shimano Deore XT M8100',
-    slug: 'bo-phanh-shimano-deore-xt-m8100',
-    price: 4850000,
-    salePrice: null,
-    stock: 6,
-    accessoryType: 'lock',
-  },
-  {
-    id: 105,
-    type: 'accessory',
-    brand: 'Shimano',
-    brandSlug: 'shimano',
-    categorySlug: 'bo-truyen-dong',
-    name: 'Bộ Truyền Động Shimano 105 R7120',
-    slug: 'bo-truyen-dong-shimano-105-r7120',
-    price: 13800000,
-    salePrice: null,
-    stock: 3,
-    accessoryType: 'light',
-  },
-  {
-    id: 106,
-    type: 'accessory',
-    brand: 'Promax',
-    brandSlug: 'promax',
-    categorySlug: 'ghi-dong',
-    name: 'Ghi Đông Cuộc Promend Trơn',
-    slug: 'ghi-dong-cuoc-promend-tron',
-    price: 650000,
-    salePrice: null,
-    stock: 0,
-    accessoryType: 'bottle',
-  },
+  { id: 'under-5', label: 'Dưới 5 triệu' },
+  { id: '5-to-15', label: '5 đến 15 triệu' },
+  { id: 'over-15', label: 'Trên 15 triệu' },
 ];
 
 function formatVnd(value) {
-  return `${new Intl.NumberFormat('vi-VN').format(value)} ₫`;
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return '';
+  }
+  return `${new Intl.NumberFormat('vi-VN').format(Number(value))} ₫`;
 }
 
 function getStockLabel(stock) {
@@ -313,10 +42,23 @@ function ProductsPage() {
   const [selectedPrices, setSelectedPrices] = useState([]);
   const [selectedBrands, setSelectedBrands] = useState([]);
   const [sortBy, setSortBy] = useState('newest');
+  const [page, setPage] = useState(1);
   const [addedId, setAddedId] = useState(null);
   const addItem = useCartStore((state) => state.addItem);
 
-  const searchKeyword = (searchParams.get('q') || '').trim().toLowerCase();
+  const [products, setProducts] = useState([]);
+  const [pagination, setPagination] = useState({
+    current_page: 1,
+    last_page: 1,
+    per_page: PER_PAGE,
+    total: 0,
+  });
+  const [categoryOptions, setCategoryOptions] = useState([]);
+  const [brandOptions, setBrandOptions] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
+
+  const searchKeyword = (searchParams.get('q') || '').trim();
 
   // Đồng bộ filter khi chuyển từ dropdown header hoặc URL (?category=...&brand=...)
   useEffect(() => {
@@ -325,14 +67,71 @@ function ProductsPage() {
     setSelectedCategories(catParam ? [catParam] : []);
     setSelectedBrands(brandParam ? [brandParam] : []);
     setSelectedPrices([]);
+    setPage(1);
   }, [location.pathname, searchParams]);
 
-  const categoryOptions = isAccessoryRoute
-    ? ACCESSORY_CATEGORIES
-    : BICYCLE_CATEGORIES;
-  const brandOptions = isAccessoryRoute ? ACCESSORY_BRANDS : BICYCLE_BRANDS;
+  useEffect(() => {
+    const controller = new AbortController();
 
-  function toggleValue(list, setList, value) {
+    async function loadProducts() {
+      try {
+        setIsLoading(true);
+        setApiError('');
+
+        const params = {
+          type: productType,
+          sort: sortBy,
+          page,
+          per_page: PER_PAGE,
+        };
+        if (selectedCategories.length > 0) {
+          params.category = selectedCategories.join(',');
+        }
+        if (selectedBrands.length > 0) {
+          params.brand = selectedBrands.join(',');
+        }
+        if (selectedPrices.length > 0) {
+          params.price = selectedPrices.join(',');
+        }
+        if (searchKeyword) {
+          params.q = searchKeyword;
+        }
+
+        const data = await fetchProducts(params, controller.signal);
+        setProducts(data.items || []);
+        setPagination(
+          data.pagination || {
+            current_page: 1,
+            last_page: 1,
+            per_page: PER_PAGE,
+            total: (data.items || []).length,
+          }
+        );
+        setCategoryOptions(data.filters?.categories || []);
+        setBrandOptions(data.filters?.brands || []);
+      } catch (error) {
+        if (error.name !== 'CanceledError' && error.code !== 'ERR_CANCELED') {
+          setApiError('Không thể tải danh sách sản phẩm từ máy chủ.');
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadProducts();
+    return () => controller.abort();
+  }, [
+    productType,
+    selectedCategories,
+    selectedBrands,
+    selectedPrices,
+    searchKeyword,
+    sortBy,
+    page,
+  ]);
+
+  function toggleValue(setList, value) {
+    setPage(1);
     setList((prev) =>
       prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]
     );
@@ -342,69 +141,19 @@ function ProductsPage() {
     setSelectedCategories([]);
     setSelectedPrices([]);
     setSelectedBrands([]);
+    setPage(1);
     if (searchParams.toString()) {
       navigate(isAccessoryRoute ? '/accessories' : '/products');
     }
   }
 
-  const filteredProducts = useMemo(() => {
-    const list = MOCK_PRODUCTS.filter((item) => {
-      if (item.type !== productType) return false;
-
-      if (
-        selectedCategories.length > 0 &&
-        !selectedCategories.includes(item.categorySlug)
-      ) {
-        return false;
-      }
-
-      if (
-        selectedBrands.length > 0 &&
-        !selectedBrands.includes(item.brandSlug)
-      ) {
-        return false;
-      }
-
-      if (selectedPrices.length > 0) {
-        const effectivePrice = item.salePrice ?? item.price;
-        const matchesAnyRange = selectedPrices.some((rangeId) => {
-          const range = PRICE_RANGES.find((r) => r.id === rangeId);
-          return (
-            range && effectivePrice >= range.min && effectivePrice < range.max
-          );
-        });
-        if (!matchesAnyRange) return false;
-      }
-
-      if (searchKeyword) {
-        const haystack = `${item.name} ${item.brand}`.toLowerCase();
-        if (!haystack.includes(searchKeyword)) return false;
-      }
-
-      return true;
-    });
-
-    if (sortBy === 'price-asc') {
-      return [...list].sort(
-        (a, b) => (a.salePrice ?? a.price) - (b.salePrice ?? b.price)
-      );
+  function handlePageChange(nextPage) {
+    if (nextPage < 1 || nextPage > pagination.last_page || nextPage === page) {
+      return;
     }
-
-    if (sortBy === 'price-desc') {
-      return [...list].sort(
-        (a, b) => (b.salePrice ?? b.price) - (a.salePrice ?? a.price)
-      );
-    }
-
-    return list;
-  }, [
-    productType,
-    selectedCategories,
-    selectedBrands,
-    selectedPrices,
-    searchKeyword,
-    sortBy,
-  ]);
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   return (
     <section className="products-page">
@@ -443,9 +192,7 @@ function ProductsPage() {
                     type="checkbox"
                     className="filter-checkbox"
                     checked={selectedCategories.includes(cat.slug)}
-                    onChange={() =>
-                      toggleValue(selectedCategories, setSelectedCategories, cat.slug)
-                    }
+                    onChange={() => toggleValue(setSelectedCategories, cat.slug)}
                   />
                   <span>{cat.name}</span>
                 </label>
@@ -462,9 +209,7 @@ function ProductsPage() {
                     type="checkbox"
                     className="filter-checkbox"
                     checked={selectedPrices.includes(range.id)}
-                    onChange={() =>
-                      toggleValue(selectedPrices, setSelectedPrices, range.id)
-                    }
+                    onChange={() => toggleValue(setSelectedPrices, range.id)}
                   />
                   <span>{range.label}</span>
                 </label>
@@ -481,9 +226,7 @@ function ProductsPage() {
                     type="checkbox"
                     className="filter-checkbox"
                     checked={selectedBrands.includes(brand.slug)}
-                    onChange={() =>
-                      toggleValue(selectedBrands, setSelectedBrands, brand.slug)
-                    }
+                    onChange={() => toggleValue(setSelectedBrands, brand.slug)}
                   />
                   <span>{brand.name}</span>
                 </label>
@@ -508,7 +251,7 @@ function ProductsPage() {
                 {isAccessoryRoute ? 'Phụ tùng' : 'Xe đạp'}
               </h1>
               <p className="products-count">
-                {filteredProducts.length} sản phẩm
+                {isLoading ? 'Đang tải...' : `${pagination.total} sản phẩm`}
                 {searchKeyword ? ` cho từ khóa "${searchKeyword}"` : ''}
               </p>
             </div>
@@ -521,7 +264,10 @@ function ProductsPage() {
                 id="products-sort"
                 className="products-sort-select"
                 value={sortBy}
-                onChange={(event) => setSortBy(event.target.value)}
+                onChange={(event) => {
+                  setSortBy(event.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="newest">Mới nhất</option>
                 <option value="price-asc">Giá tăng dần</option>
@@ -530,7 +276,19 @@ function ProductsPage() {
             </div>
           </div>
 
-          {filteredProducts.length === 0 ? (
+          {apiError && <p className="products-api-error">{apiError}</p>}
+
+          {isLoading && products.length === 0 ? (
+            <div className="catalog-grid">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((skeleton) => (
+                <div key={skeleton} className="catalog-card">
+                  <div className="catalog-thumb" />
+                  <div className="catalog-skeleton-line catalog-skeleton-line--sm" />
+                  <div className="catalog-skeleton-line catalog-skeleton-line--lg" />
+                </div>
+              ))}
+            </div>
+          ) : products.length === 0 ? (
             <div className="products-empty">
               <p>Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.</p>
               <button
@@ -542,84 +300,133 @@ function ProductsPage() {
               </button>
             </div>
           ) : (
-            <div className="catalog-grid">
-              {filteredProducts.map((item) => {
-                const hasSale =
-                  item.salePrice !== null && item.salePrice < item.price;
-                const displayPrice = hasSale ? item.salePrice : item.price;
-                const stockInfo = getStockLabel(item.stock);
+            <>
+              <div className={`catalog-grid ${isLoading ? 'is-updating' : ''}`}>
+                {products.map((item) => {
+                  const hasSale =
+                    item.sale_price !== null && item.sale_price < item.price;
+                  const displayPrice = hasSale ? item.sale_price : item.price;
+                  const stockInfo = getStockLabel(item.stock);
 
-                return (
-                  <article
-                    key={item.id}
-                    className={`catalog-card ${
-                      item.stock <= 0 ? 'is-out-of-stock' : ''
-                    }`}
-                  >
-                    <Link
-                      to={`/products/${item.slug}`}
-                      className="catalog-card-link"
+                  return (
+                    <article
+                      key={item.id}
+                      className={`catalog-card ${
+                        item.stock <= 0 ? 'is-out-of-stock' : ''
+                      }`}
                     >
-                      <div className="catalog-thumb">
-                        {item.type === 'bicycle' ? (
-                          <BikeSvg
-                            variant={item.variant}
-                            frameColor={item.color}
-                            className="catalog-svg"
-                          />
-                        ) : (
-                          <AccessorySvg
-                            type={item.accessoryType}
-                            className="catalog-svg"
-                          />
-                        )}
-                      </div>
-                      <p className="catalog-brand">{item.brand}</p>
-                      <h2 className="catalog-name">{item.name}</h2>
-                      <div className="catalog-price-row">
-                        <span className="catalog-price">
-                          {formatVnd(displayPrice)}
-                        </span>
-                        {hasSale && (
-                          <span className="catalog-old-price">
-                            {formatVnd(item.price)}
-                          </span>
-                        )}
-                      </div>
-                      <p className={`catalog-stock ${stockInfo.className}`}>
-                        {stockInfo.text}
-                      </p>
-                    </Link>
-
-                    <div className="catalog-card-actions">
-                      <button
-                        type="button"
-                        className="catalog-add-cart-btn"
-                        disabled={item.stock <= 0}
-                        onClick={async () => {
-                          await addItem({
-                            product_id: item.id,
-                            quantity: 1,
-                          });
-                          setAddedId(item.id);
-                        }}
+                      <Link
+                        to={`/products/${item.slug}`}
+                        className="catalog-card-link"
                       >
-                        {item.stock <= 0
-                          ? 'Hết hàng'
-                          : addedId === item.id
-                            ? 'Đã thêm vào giỏ ✓'
-                            : 'Thêm vào giỏ'}
-                      </button>
-                      {addedId === item.id && (
-                        <Link to="/cart" className="catalog-view-cart-link">
-                          Xem giỏ hàng
-                        </Link>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                        <div className="catalog-thumb">
+                          {item.image ? (
+                            <img
+                              src={resolveAssetUrl(item.image)}
+                              alt={item.name}
+                              className="catalog-img"
+                              loading="lazy"
+                            />
+                          ) : item.type === 'bicycle' ? (
+                            <BikeSvg
+                              variant="city"
+                              frameColor="#1440e0"
+                              className="catalog-svg"
+                            />
+                          ) : (
+                            <AccessorySvg type="helmet" className="catalog-svg" />
+                          )}
+                        </div>
+                        <p className="catalog-brand">{item.brand}</p>
+                        <h2 className="catalog-name">{item.name}</h2>
+                        <div className="catalog-price-row">
+                          <span className="catalog-price">
+                            {formatVnd(displayPrice)}
+                          </span>
+                          {hasSale && (
+                            <span className="catalog-old-price">
+                              {formatVnd(item.price)}
+                            </span>
+                          )}
+                        </div>
+                        <p className={`catalog-stock ${stockInfo.className}`}>
+                          {stockInfo.text}
+                        </p>
+                      </Link>
+
+                      <div className="catalog-card-actions">
+                        <button
+                          type="button"
+                          className="catalog-add-cart-btn"
+                          disabled={item.stock <= 0}
+                          onClick={async () => {
+                            await addItem({
+                              product_id: item.id,
+                              quantity: 1,
+                            });
+                            setAddedId(item.id);
+                          }}
+                        >
+                          {item.stock <= 0
+                            ? 'Hết hàng'
+                            : addedId === item.id
+                              ? 'Đã thêm vào giỏ ✓'
+                              : 'Thêm vào giỏ'}
+                        </button>
+                        {addedId === item.id && (
+                          <Link to="/cart" className="catalog-view-cart-link">
+                            Xem giỏ hàng
+                          </Link>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {pagination.last_page > 1 && (
+                <nav className="products-pagination" aria-label="Phân trang sản phẩm">
+                  <button
+                    type="button"
+                    className="page-btn"
+                    disabled={pagination.current_page <= 1}
+                    aria-label="Trang trước"
+                    onClick={() => handlePageChange(pagination.current_page - 1)}
+                  >
+                    ‹
+                  </button>
+
+                  {Array.from(
+                    { length: pagination.last_page },
+                    (_, index) => index + 1
+                  ).map((pageNum) => (
+                    <button
+                      key={pageNum}
+                      type="button"
+                      className={`page-btn ${
+                        pageNum === pagination.current_page ? 'is-active' : ''
+                      }`}
+                      aria-current={
+                        pageNum === pagination.current_page ? 'page' : undefined
+                      }
+                      onClick={() => handlePageChange(pageNum)}
+                    >
+                      {pageNum}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    className="page-btn"
+                    disabled={pagination.current_page >= pagination.last_page}
+                    aria-label="Trang sau"
+                    onClick={() => handlePageChange(pagination.current_page + 1)}
+                  >
+                    ›
+                  </button>
+                </nav>
+              )}
+            </>
           )}
         </div>
       </div>
