@@ -44,6 +44,9 @@ Route::post('/cart/seed-demo', [CartController::class, 'seedDemo']);
 
 Route::get('/orders', [OrderController::class, 'index']);
 Route::post('/orders', [OrderController::class, 'store']);
+Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel']);
+Route::post('/orders/{id}/return', [OrderController::class, 'returnOrder']);
+Route::post('/orders/{orderId}/items/{itemId}/review', [OrderController::class, 'reviewItem']);
 
 Route::get('/payments/stripe/verify', [StripePaymentController::class, 'verify']);
 Route::post('/payments/stripe/webhook', [StripePaymentController::class, 'webhook']);

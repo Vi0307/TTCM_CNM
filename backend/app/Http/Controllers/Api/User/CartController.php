@@ -166,7 +166,7 @@ class CartController extends Controller
 
     private function resolveCartId(Request $request): int
     {
-        $userId = $request->user()?->id;
+        $userId = auth('sanctum')->user()?->id ?? $request->user()?->id;
 
         if (!$userId) {
             $demoUser = DB::table('users')
