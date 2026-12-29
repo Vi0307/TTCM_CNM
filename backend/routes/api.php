@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\User\CartController;
 use App\Http\Controllers\Api\User\HomeController;
+use App\Http\Controllers\Api\User\OrderController;
 use App\Http\Controllers\Api\User\ProductController;
 use App\Http\Controllers\Api\User\ProfileController;
+use App\Http\Controllers\Api\User\StripePaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok']));
@@ -31,3 +34,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
 });
+
+Route::get('/cart', [CartController::class, 'index']);
+Route::post('/cart/items', [CartController::class, 'store']);
+Route::patch('/cart/items/{id}', [CartController::class, 'update']);
+Route::delete('/cart/items/{id}', [CartController::class, 'destroy']);
+Route::delete('/cart', [CartController::class, 'clear']);
+Route::post('/cart/seed-demo', [CartController::class, 'seedDemo']);
+
+Route::get('/orders', [OrderController::class, 'index']);
+Route::post('/orders', [OrderController::class, 'store']);
+
+Route::get('/payments/stripe/verify', [StripePaymentController::class, 'verify']);
+Route::post('/payments/stripe/webhook', [StripePaymentController::class, 'webhook']);
