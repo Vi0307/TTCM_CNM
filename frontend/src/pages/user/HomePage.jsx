@@ -249,7 +249,7 @@ function HomePage() {
                   return (
                     <article key={bike.id} className="home-product-card">
                       <Link
-                        to={`/products?highlight=${bike.slug}`}
+                        to={`/products/${bike.slug}`}
                         className="home-product-link"
                       >
                         <div className="home-product-thumb">
@@ -332,7 +332,7 @@ function HomePage() {
                 return (
                   <article key={item.id} className="accessory-item">
                     <Link
-                      to={`/accessories?highlight=${item.slug}`}
+                      to={`/products/${item.slug}`}
                       className="home-product-link"
                     >
                       <div className="accessory-visual">

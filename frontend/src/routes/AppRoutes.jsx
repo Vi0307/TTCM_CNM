@@ -7,6 +7,7 @@ import CategoriesBrandsPage from '../pages/admin/CategoriesBrandsPage.jsx';
 import HomePage from '../pages/user/HomePage.jsx';
 import CartPage from '../pages/user/CartPage.jsx';
 import CheckoutPage from '../pages/user/CheckoutPage.jsx';
+import ProductDetailPage from '../pages/user/ProductDetailPage.jsx';
 import UserProductsPage from '../pages/user/ProductsPage.jsx';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
@@ -40,7 +41,7 @@ function AppRoutes() {
       <Route element={<UserLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<UserProductsPage />} />
-        <Route path="/products/:slug" element={<UserProductsPage />} />
+        <Route path="/products/:slug" element={<ProductDetailPage />} />
         <Route path="/accessories" element={<UserProductsPage />} />
         <Route
           path="/orders"

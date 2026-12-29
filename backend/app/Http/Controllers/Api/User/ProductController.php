@@ -153,6 +153,157 @@ class ProductController extends Controller
         ]);
     }
 
+    public function show(string $slug): JsonResponse
+    {
+        $product = DB::table('products')
+            ->join('categories', 'categories.id', '=', 'products.category_id')
+            ->join('brands', 'brands.id', '=', 'products.brand_id')
+            ->where('products.slug', $slug)
+            ->where('products.is_active', true)
+            ->whereNull('products.deleted_at')
+            ->select([
+                'products.id',
+                'products.category_id',
+                'products.name',
+                'products.slug',
+                'products.description',
+                'products.price',
+                'products.sale_price',
+                'products.specifications',
+                'products.terrain',
+                'brands.name as brand',
+                'brands.slug as brand_slug',
+                'categories.name as category_name',
+                'categories.slug as category_slug',
+                'categories.type as category_type',
+            ])
+            ->first();
+
+        if (!$product) {
+            return response()->json(['message' => 'Không tìm thấy sản phẩm.'], 404);
+        }
+
+        $images = DB::table('product_images')
+            ->where('product_id', $product->id)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->pluck('url')
+            ->map(fn ($url) => $this->resolveLocalImage($url))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $variants = DB::table('product_variants')
+            ->where('product_id', $product->id)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get(['id', 'size', 'color', 'stock', 'min_height', 'max_height'])
+            ->map(fn ($variant) => [
+                'id' => $variant->id,
+                'size' => $variant->size,
+                'color' => $variant->color,
+                'stock' => (int) $variant->stock,
+                'min_height' => $variant->min_height !== null ? (int) $variant->min_height : null,
+                'max_height' => $variant->max_height !== null ? (int) $variant->max_height : null,
+            ])
+            ->values();
+
+        $specs = [];
+        if ($product->specifications) {
+            $decoded = json_decode($product->specifications, true);
+            if (is_array($decoded)) {
+                unset($decoded['nguon']);
+                $specs = $decoded;
+            }
+        }
+
+        $reviews = DB::table('reviews')
+            ->join('users', 'users.id', '=', 'reviews.user_id')
+            ->where('reviews.product_id', $product->id)
+            ->where('reviews.is_hidden', false)
+            ->orderByDesc('reviews.created_at')
+            ->select([
+                'reviews.id',
+                'reviews.rating',
+                'reviews.comment',
+                'reviews.created_at',
+                'users.name as customer_name',
+            ])
+            ->get()
+            ->map(fn ($r) => [
+                'id' => $r->id,
+                'rating' => (int) $r->rating,
+                'comment' => $r->comment,
+                'customer_name' => $r->customer_name,
+                'created_at' => $r->created_at,
+            ])
+            ->values();
+
+        $firstImageSubquery = DB::table('product_images')
+            ->select('url')
+            ->whereColumn('product_images.product_id', 'products.id')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->limit(1);
+
+        $related = DB::table('products')
+            ->join('categories', 'categories.id', '=', 'products.category_id')
+            ->join('brands', 'brands.id', '=', 'products.brand_id')
+            ->where('products.id', '!=', $product->id)
+            ->where('products.is_active', true)
+            ->whereNull('products.deleted_at')
+            ->orderByRaw('CASE WHEN products.category_id = ? THEN 0 ELSE 1 END', [$product->category_id])
+            ->orderByDesc('products.is_featured')
+            ->orderBy('products.id')
+            ->limit(4)
+            ->select([
+                'products.id',
+                'products.name',
+                'products.slug',
+                'products.price',
+                'products.sale_price',
+                'brands.name as brand',
+                'categories.type as category_type',
+            ])
+            ->selectSub($firstImageSubquery, 'image')
+            ->get()
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'type' => $item->category_type,
+                'name' => $item->name,
+                'slug' => $item->slug,
+                'brand' => $item->brand,
+                'price' => (float) $item->price,
+                'sale_price' => $item->sale_price !== null ? (float) $item->sale_price : null,
+                'image' => $this->resolveLocalImage($item->image),
+            ])
+            ->values();
+
+        return response()->json([
+            'data' => [
+                'product' => [
+                    'id' => $product->id,
+                    'type' => $product->category_type,
+                    'name' => $product->name,
+                    'slug' => $product->slug,
+                    'brand' => $product->brand,
+                    'brand_slug' => $product->brand_slug,
+                    'category_name' => $product->category_name,
+                    'category_slug' => $product->category_slug,
+                    'description' => $product->description,
+                    'price' => (float) $product->price,
+                    'sale_price' => $product->sale_price !== null ? (float) $product->sale_price : null,
+                    'terrain' => $product->terrain,
+                    'specifications' => $specs,
+                    'images' => $images,
+                    'variants' => $variants,
+                ],
+                'reviews' => $reviews,
+                'related_products' => $related,
+            ],
+        ]);
+    }
+
     private function parseCsvParam(string $value): array
     {
         if (trim($value) === '') {
