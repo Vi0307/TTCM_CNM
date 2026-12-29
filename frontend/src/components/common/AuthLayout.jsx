@@ -90,9 +90,9 @@ export default function AuthLayout({ title, children }) {
       {/* Split-screen Content */}
       <main style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 'calc(100vh - 69px)' }}>
         {/* Left: Form */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 24px', backgroundColor: '#ffffff' }}>
-          <div style={{ width: '100%', maxWidth: 400 }}>
-            <h1 style={{ fontSize: 32, fontWeight: 700, marginBottom: 28, color: '#111827' }}>{title}</h1>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '48px 32px', backgroundColor: '#ffffff' }}>
+          <div style={{ width: '100%', maxWidth: 460 }}>
+            <h1 style={{ fontSize: 36, fontWeight: 700, marginBottom: 32, color: '#111827' }}>{title}</h1>
             {children}
           </div>
         </div>
@@ -104,9 +104,10 @@ export default function AuthLayout({ title, children }) {
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden',
+          padding: 16,
           position: 'relative',
         }}>
-          <svg viewBox="0 0 600 500" width="100%" height="100%" style={{ maxWidth: 620 }}>
+          <svg viewBox="70 95 565 335" width="94%" height="auto" style={{ maxWidth: 780 }}>
             {/* Rear Wheel */}
             <circle cx="190" cy="310" r="105" fill="none" stroke="#1E293B" strokeWidth="18" />
             <circle cx="190" cy="310" r="92" fill="none" stroke="#94A3B8" strokeWidth="3" />

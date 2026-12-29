@@ -4,10 +4,10 @@ import useAuthStore from '../../stores/useAuthStore';
 import { authApi } from '../../api/auth';
 import AuthLayout from '../../components/common/AuthLayout';
 
-const labelStyle = { display: 'block', fontSize: 14, fontWeight: 600, marginBottom: 6, color: '#111827' };
-const inputStyle = { width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 15, boxSizing: 'border-box', outline: 'none' };
-const primaryBtnStyle = { width: '100%', padding: '11px 16px', borderRadius: 8, border: 'none', backgroundColor: '#1239E6', color: '#ffffff', fontSize: 15, fontWeight: 600, cursor: 'pointer' };
-const socialBtnStyle = { flex: 1, padding: '10px 12px', borderRadius: 8, border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#111827', fontSize: 14, fontWeight: 600, cursor: 'pointer' };
+const labelStyle = { display: 'block', fontSize: 15, fontWeight: 600, marginBottom: 8, color: '#111827' };
+const inputStyle = { width: '100%', padding: '12px 14px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16, boxSizing: 'border-box', outline: 'none' };
+const primaryBtnStyle = { width: '100%', padding: '13px 16px', borderRadius: 8, border: 'none', backgroundColor: '#1239E6', color: '#ffffff', fontSize: 16, fontWeight: 600, cursor: 'pointer' };
+const socialBtnStyle = { flex: 1, padding: '11px 14px', borderRadius: 8, border: '1px solid #d1d5db', backgroundColor: '#ffffff', color: '#111827', fontSize: 15, fontWeight: 600, cursor: 'pointer' };
 
 export default function RegisterPage() {
   const navigate = useNavigate();
