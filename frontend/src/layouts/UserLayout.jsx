@@ -5,10 +5,19 @@ import ChatbotWidget from '../components/chatbot/ChatbotWidget.jsx';
 import { useCartStore } from '../stores/cartStore.js';
 import './UserLayout.css';
 
+function getAuthStatus() {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    window.localStorage.getItem('token') ||
+      window.localStorage.getItem('access_token')
+  );
+}
+
 function UserLayout() {
   const [searchTerm, setSearchTerm] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(getAuthStatus);
   const [openNavMenu, setOpenNavMenu] = useState(null); // 'bikes' | 'accessories' | null
   const [bicycleCategories, setBicycleCategories] = useState([]);
   const [accessoryCategories, setAccessoryCategories] = useState([]);
@@ -49,6 +58,23 @@ function UserLayout() {
     loadNav();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    function syncAuth() {
+      setIsAuthenticated(getAuthStatus());
+    }
+
+    window.addEventListener('storage', syncAuth);
+    return () => window.removeEventListener('storage', syncAuth);
+  }, []);
+
+  function handleLogout() {
+    window.localStorage.removeItem('token');
+    window.localStorage.removeItem('access_token');
+    setIsAuthenticated(false);
+    setAccountMenuOpen(false);
+    navigate('/');
+  }
 
   useEffect(() => {
     if (!accountMenuOpen && !openNavMenu) return;
@@ -354,50 +380,75 @@ function UserLayout() {
 
               {accountMenuOpen && (
                 <div className="shop-dropdown-menu" role="menu">
-                  <Link
-                    to="/login"
-                    className="shop-dropdown-item"
-                    role="menuitem"
-                    onClick={() => setAccountMenuOpen(false)}
-                  >
-                    Đăng nhập
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="shop-dropdown-item"
-                    role="menuitem"
-                    onClick={() => setAccountMenuOpen(false)}
-                  >
-                    Đăng ký
-                  </Link>
+                  {isAuthenticated ? (
+                    <>
+                      <Link
+                        to="/orders"
+                        className="shop-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                      >
+                        Đơn hàng của tôi
+                      </Link>
+                      <button
+                        type="button"
+                        className="shop-dropdown-item shop-dropdown-item--btn"
+                        role="menuitem"
+                        onClick={handleLogout}
+                      >
+                        Đăng xuất
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Link
+                        to="/login"
+                        className="shop-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                      >
+                        Đăng nhập
+                      </Link>
+                      <Link
+                        to="/register"
+                        className="shop-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                      >
+                        Đăng ký
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
             </div>
 
-            <Link
-              to="/cart"
-              className="shop-icon-btn shop-cart-link"
-              aria-label={`Giỏ hàng (${cartTotalCount} sản phẩm)`}
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            {isAuthenticated && (
+              <Link
+                to="/cart"
+                className="shop-icon-btn shop-cart-link"
+                aria-label={`Giỏ hàng (${cartTotalCount} sản phẩm)`}
               >
-                <circle cx="8" cy="21" r="1" />
-                <circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-              {cartTotalCount > 0 && (
-                <span className="shop-cart-badge">{cartTotalCount}</span>
-              )}
-            </Link>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="8" cy="21" r="1" />
+                  <circle cx="19" cy="21" r="1" />
+                  <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+                </svg>
+                {cartTotalCount > 0 && (
+                  <span className="shop-cart-badge">{cartTotalCount}</span>
+                )}
+              </Link>
+            )}
 
             <button
               type="button"
@@ -449,12 +500,25 @@ function UserLayout() {
               </Link>
             </div>
             <div className="shop-footer-col">
-              <Link to="/orders" className="shop-footer-link">
-                Đơn hàng của tôi
-              </Link>
-              <Link to="/cart" className="shop-footer-link">
-                Giỏ hàng
-              </Link>
+              {isAuthenticated ? (
+                <>
+                  <Link to="/orders" className="shop-footer-link">
+                    Đơn hàng của tôi
+                  </Link>
+                  <Link to="/cart" className="shop-footer-link">
+                    Giỏ hàng
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="shop-footer-link">
+                    Đăng nhập
+                  </Link>
+                  <Link to="/register" className="shop-footer-link">
+                    Đăng ký
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
