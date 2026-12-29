@@ -7,7 +7,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 
 class OrderController extends Controller
 {
@@ -156,74 +157,99 @@ class OrderController extends Controller
             ];
         }
 
-        $result = DB::transaction(function () use ($userId, $validated, $total, $preparedItems, $cart, $now) {
-            $orderId = DB::table('orders')->insertGetId([
-                'user_id' => $userId,
-                'receiver_name' => trim($validated['receiver_name']),
-                'phone' => trim($validated['phone']),
-                'address' => trim($validated['address']),
-                'note' => !empty($validated['note']) ? trim($validated['note']) : null,
-                'payment_method' => $validated['payment_method'],
-                'status' => 'pending',
-                'total' => $total,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            foreach ($preparedItems as $orderItem) {
-                DB::table('order_items')->insert([
-                    'order_id' => $orderId,
-                    'product_variant_id' => $orderItem['product_variant_id'],
-                    'product_name' => $orderItem['product_name'],
-                    'size' => $orderItem['size'],
-                    'color' => $orderItem['color'],
-                    'price' => $orderItem['price'],
-                    'quantity' => $orderItem['quantity'],
+        try {
+            $result = DB::transaction(function () use ($request, $userId, $validated, $total, $preparedItems, $cart, $now) {
+                $orderId = DB::table('orders')->insertGetId([
+                    'user_id' => $userId,
+                    'receiver_name' => trim($validated['receiver_name']),
+                    'phone' => trim($validated['phone']),
+                    'address' => trim($validated['address']),
+                    'note' => !empty($validated['note']) ? trim($validated['note']) : null,
+                    'payment_method' => $validated['payment_method'],
+                    'status' => 'pending',
+                    'total' => $total,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
 
-                DB::table('product_variants')
-                    ->where('id', $orderItem['product_variant_id'])
-                    ->decrement('stock', $orderItem['quantity']);
-            }
+                foreach ($preparedItems as $orderItem) {
+                    DB::table('order_items')->insert([
+                        'order_id' => $orderId,
+                        'product_variant_id' => $orderItem['product_variant_id'],
+                        'product_name' => $orderItem['product_name'],
+                        'size' => $orderItem['size'],
+                        'color' => $orderItem['color'],
+                        'price' => $orderItem['price'],
+                        'quantity' => $orderItem['quantity'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
 
-            $stripeSessionId = $validated['payment_method'] === 'stripe'
-                ? 'cs_test_' . Str::random(24)
-                : null;
+                    DB::table('product_variants')
+                        ->where('id', $orderItem['product_variant_id'])
+                        ->decrement('stock', $orderItem['quantity']);
+                }
 
-            $paymentId = DB::table('payments')->insertGetId([
-                'order_id' => $orderId,
-                'stripe_session_id' => $stripeSessionId,
-                'payment_intent_id' => null,
-                'amount' => $total,
-                'status' => 'pending',
-                'paid_at' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+                $stripeSessionId = null;
+                $checkoutUrl = null;
 
-            DB::table('cart_items')->where('cart_id', $cart->id)->delete();
+                // Nếu user chọn thanh toán bằng thẻ (stripe), gọi StripePaymentController để tạo Checkout Session
+                if ($validated['payment_method'] === 'stripe') {
+                    $frontendUrl = (string) ($request->header('Origin') ?: env('FRONTEND_URL', 'http://localhost:5173'));
+                    $stripeSession = app(StripePaymentController::class)->createCheckoutSession(
+                        (int) $orderId,
+                        $preparedItems,
+                        $frontendUrl
+                    );
+                    $stripeSessionId = $stripeSession['session_id'];
+                    $checkoutUrl = $stripeSession['checkout_url'];
+                }
 
-            return [
-                'id' => (int) $orderId,
-                'receiver_name' => trim($validated['receiver_name']),
-                'phone' => trim($validated['phone']),
-                'address' => trim($validated['address']),
-                'note' => !empty($validated['note']) ? trim($validated['note']) : null,
-                'payment_method' => $validated['payment_method'],
-                'status' => 'pending',
-                'total' => (float) $total,
-                'created_at' => $now->toISOString(),
-                'items' => $preparedItems,
-                'payment' => [
-                    'id' => (int) $paymentId,
+                $paymentId = DB::table('payments')->insertGetId([
+                    'order_id' => $orderId,
                     'stripe_session_id' => $stripeSessionId,
-                    'amount' => (float) $total,
+                    'payment_intent_id' => null,
+                    'amount' => $total,
                     'status' => 'pending',
-                ],
-            ];
-        });
+                    'paid_at' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                // Xóa giỏ hàng sau khi đơn và phiên Stripe (nếu có) đã được tạo thành công
+                DB::table('cart_items')->where('cart_id', $cart->id)->delete();
+
+                return [
+                    'id' => (int) $orderId,
+                    'receiver_name' => trim($validated['receiver_name']),
+                    'phone' => trim($validated['phone']),
+                    'address' => trim($validated['address']),
+                    'note' => !empty($validated['note']) ? trim($validated['note']) : null,
+                    'payment_method' => $validated['payment_method'],
+                    'status' => 'pending',
+                    'total' => (float) $total,
+                    'created_at' => $now->toISOString(),
+                    'checkout_url' => $checkoutUrl,
+                    'items' => $preparedItems,
+                    'payment' => [
+                        'id' => (int) $paymentId,
+                        'stripe_session_id' => $stripeSessionId,
+                        'amount' => (float) $total,
+                        'status' => 'pending',
+                    ],
+                ];
+            });
+        } catch (RuntimeException $e) {
+            // Lỗi cấu hình Stripe (ví dụ chưa điền STRIPE_SECRET thật) -> rollback transaction, giữ nguyên giỏ hàng
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
+        } catch (Throwable $e) {
+            // Lỗi kết nối Stripe API -> rollback transaction để không mất giỏ hàng của khách
+            return response()->json([
+                'message' => 'Không thể khởi tạo phiên thanh toán Stripe: ' . $e->getMessage(),
+            ], 502);
+        }
 
         return response()->json([
             'data' => $result,

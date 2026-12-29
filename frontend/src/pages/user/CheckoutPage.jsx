@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
-import { createOrderApi } from '../../api/orderApi.js';
+import {
+  createOrderApi,
+  verifyStripeSessionApi,
+} from '../../api/orderApi.js';
 import {
   AccessorySvg,
   BikeSvg,
@@ -35,6 +38,47 @@ function CheckoutPage() {
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState(null);
+  const [stripeResult, setStripeResult] = useState(null);
+  const [isVerifyingStripe, setIsVerifyingStripe] = useState(false);
+
+  const [searchParams] = useSearchParams();
+  const stripeStatus = searchParams.get('stripe_status');
+  const stripeSessionId = searchParams.get('session_id');
+  const returnedOrderId = searchParams.get('order_id');
+
+  // Khi Stripe chuyển hướng người dùng quay lại trang /checkout kèm query params:
+  // - stripe_status=success&session_id=... -> Gọi Backend xác nhận giao dịch đã paid
+  // - stripe_status=cancel -> Báo người dùng đã hủy thanh toán trên Stripe
+  useEffect(() => {
+    if (stripeStatus !== 'success' || !stripeSessionId) return;
+
+    const controller = new AbortController();
+    async function verifyPayment() {
+      setIsVerifyingStripe(true);
+      setSubmitError('');
+      try {
+        const result = await verifyStripeSessionApi(
+          stripeSessionId,
+          controller.signal
+        );
+        setStripeResult(result);
+        await fetchCart();
+      } catch (err) {
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+          return;
+        }
+        setSubmitError(
+          err?.response?.data?.message ||
+            'Không thể xác minh trạng thái thanh toán Stripe.'
+        );
+      } finally {
+        setIsVerifyingStripe(false);
+      }
+    }
+
+    verifyPayment();
+    return () => controller.abort();
+  }, [stripeStatus, stripeSessionId, fetchCart]);
 
   useEffect(() => {
     if (!hasLoaded) {
@@ -92,6 +136,13 @@ function CheckoutPage() {
         payment_method: form.payment_method,
       });
 
+      // Nếu chọn thanh toán bằng thẻ (Stripe) và Backend trả về link Checkout của Stripe
+      // -> Chuyển hướng trình duyệt sang trang thanh toán an toàn do Stripe host
+      if (form.payment_method === 'stripe' && createdOrder?.checkout_url) {
+        window.location.href = createdOrder.checkout_url;
+        return;
+      }
+
       await fetchCart();
       setSubmittedOrder(createdOrder);
     } catch (err) {
@@ -112,6 +163,65 @@ function CheckoutPage() {
     }
   }
 
+  // Trường hợp 1: Đang xác minh hoặc vừa thanh toán Stripe thành công khi quay về từ Stripe Checkout
+  if (isVerifyingStripe) {
+    return (
+      <section className="checkout-page">
+        <div className="shop-container">
+          <div className="checkout-success-card">
+            <h1 className="checkout-success-title">
+              Đang xác nhận thanh toán Stripe...
+            </h1>
+            <p className="checkout-success-desc">
+              Vui lòng đợi trong giây lát, hệ thống đang đồng bộ trạng thái đơn hàng.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (stripeResult) {
+    return (
+      <section className="checkout-page">
+        <div className="shop-container">
+          <div className="checkout-success-card">
+            <h1 className="checkout-success-title">
+              Thanh toán Stripe thành công #{stripeResult.order_id}
+            </h1>
+            <p className="checkout-success-desc">
+              Giao dịch qua thẻ ngân hàng đã được xác nhận và đơn hàng đang được xử lý.
+            </p>
+            <div className="checkout-success-meta">
+              <p>
+                <strong>Trạng thái đơn hàng:</strong> {stripeResult.order_status}
+              </p>
+              <p>
+                <strong>Trạng thái thanh toán:</strong> {stripeResult.payment_status}
+              </p>
+              <p>
+                <strong>Số tiền đã thanh toán:</strong>{' '}
+                {formatVnd(stripeResult.amount)}
+              </p>
+            </div>
+            <div className="checkout-success-actions">
+              <Link
+                to="/products"
+                className="checkout-submit-btn checkout-success-btn"
+              >
+                Tiếp tục mua sắm
+              </Link>
+              <Link to="/orders" className="checkout-back-link">
+                Xem đơn hàng của tôi
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // Trường hợp 2: Đặt hàng COD thành công
   if (submittedOrder) {
     return (
       <section className="checkout-page">
@@ -155,6 +265,14 @@ function CheckoutPage() {
     <section className="checkout-page">
       <div className="shop-container">
         <h1 className="checkout-title">Đặt hàng</h1>
+
+        {stripeStatus === 'cancel' && (
+          <p className="checkout-submit-error" role="status">
+            Bạn đã hủy thanh toán trên Stripe
+            {returnedOrderId ? ` cho đơn hàng #${returnedOrderId}` : ''}. Bạn có
+            thể đặt lại hoặc chọn hình thức thanh toán khác.
+          </p>
+        )}
 
         {isLoading && !hasLoaded ? (
           <div className="checkout-empty">
