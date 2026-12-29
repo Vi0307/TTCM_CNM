@@ -17,9 +17,16 @@ function UserLayout() {
   const accountMenuRef = useRef(null);
   const navRef = useRef(null);
   const navigate = useNavigate();
+  const fetchCart = useCartStore((state) => state.fetchCart);
   const cartTotalCount = useCartStore((state) =>
     state.items.reduce((sum, item) => sum + item.quantity, 0)
   );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchCart(controller.signal);
+    return () => controller.abort();
+  }, [fetchCart]);
 
   useEffect(() => {
     const controller = new AbortController();

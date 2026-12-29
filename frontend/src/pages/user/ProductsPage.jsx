@@ -596,30 +596,10 @@ function ProductsPage() {
                         type="button"
                         className="catalog-add-cart-btn"
                         disabled={item.stock <= 0}
-                        onClick={() => {
-                          addItem({
-                            product_variant_id: item.id * 100 + 1,
+                        onClick={async () => {
+                          await addItem({
+                            product_id: item.id,
                             quantity: 1,
-                            product: {
-                              id: item.id,
-                              name: item.name,
-                              slug: item.slug,
-                              price: item.price,
-                              sale_price: item.salePrice,
-                              category_type: item.type,
-                              illustration:
-                                item.type === 'bicycle'
-                                  ? item.variant
-                                  : item.accessoryType,
-                              frame_color: item.color || '#1440e0',
-                              image_url: null,
-                            },
-                            variant: {
-                              id: item.id * 100 + 1,
-                              size: 'M',
-                              color: item.type === 'bicycle' ? 'tiêu chuẩn' : 'tiêu chuẩn',
-                              stock: item.stock,
-                            },
                           });
                           setAddedId(item.id);
                         }}
