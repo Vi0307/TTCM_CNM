@@ -6,6 +6,7 @@ import {
   AccessorySvg,
   BikeSvg,
 } from '../../components/product/BikeIllustrations.jsx';
+import { useCartStore } from '../../stores/cartStore.js';
 import './HomePage.css';
 
 const EXPANDING_BANNERS = [
@@ -111,6 +112,8 @@ function HomePage() {
   const [activeReviewId, setActiveReviewId] = useState(FALLBACK_REVIEWS[0].id);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState('');
+  const [addedHomeId, setAddedHomeId] = useState(null);
+  const addItem = useCartStore((state) => state.addItem);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -244,40 +247,80 @@ function HomePage() {
                   const displayPrice = hasSale ? bike.sale_price : bike.price;
 
                   return (
-                    <Link
-                      key={bike.id}
-                      to={`/products?highlight=${bike.slug}`}
-                      className="home-product-card"
-                    >
-                      <div className="home-product-thumb">
-                        {bike.image ? (
-                          <img
-                            src={resolveAssetUrl(bike.image)}
-                            alt={bike.name}
-                            className="home-product-img"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <BikeSvg
-                            variant="city"
-                            frameColor="#1440e0"
-                            className="home-product-svg"
-                          />
-                        )}
-                      </div>
-                      <p className="home-product-brand">{bike.brand}</p>
-                      <h3 className="home-product-name">{bike.name}</h3>
-                      <div className="home-product-price-row">
-                        <span className="home-product-price">
-                          {formatVnd(displayPrice)}
-                        </span>
-                        {hasSale && (
-                          <span className="home-product-old-price">
-                            {formatVnd(bike.price)}
+                    <article key={bike.id} className="home-product-card">
+                      <Link
+                        to={`/products?highlight=${bike.slug}`}
+                        className="home-product-link"
+                      >
+                        <div className="home-product-thumb">
+                          {bike.image ? (
+                            <img
+                              src={resolveAssetUrl(bike.image)}
+                              alt={bike.name}
+                              className="home-product-img"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <BikeSvg
+                              variant="city"
+                              frameColor="#1440e0"
+                              className="home-product-svg"
+                            />
+                          )}
+                        </div>
+                        <p className="home-product-brand">{bike.brand}</p>
+                        <h3 className="home-product-name">{bike.name}</h3>
+                        <div className="home-product-price-row">
+                          <span className="home-product-price">
+                            {formatVnd(displayPrice)}
                           </span>
+                          {hasSale && (
+                            <span className="home-product-old-price">
+                              {formatVnd(bike.price)}
+                            </span>
+                          )}
+                        </div>
+                      </Link>
+                      <div className="home-card-actions">
+                        <button
+                          type="button"
+                          className="home-add-cart-btn"
+                          onClick={() => {
+                            addItem({
+                              product_variant_id: bike.id * 100 + 1,
+                              quantity: 1,
+                              product: {
+                                id: bike.id,
+                                name: bike.name,
+                                slug: bike.slug,
+                                price: bike.price,
+                                sale_price: bike.sale_price,
+                                category_type: 'bicycle',
+                                illustration: 'road',
+                                frame_color: '#1440e0',
+                                image_url: bike.image || null,
+                              },
+                              variant: {
+                                id: bike.id * 100 + 1,
+                                size: 'M',
+                                color: 'tiêu chuẩn',
+                                stock: 10,
+                              },
+                            });
+                            setAddedHomeId(`bike-${bike.id}`);
+                          }}
+                        >
+                          {addedHomeId === `bike-${bike.id}`
+                            ? 'Đã thêm vào giỏ ✓'
+                            : 'Thêm vào giỏ'}
+                        </button>
+                        {addedHomeId === `bike-${bike.id}` && (
+                          <Link to="/cart" className="home-view-cart-link">
+                            Xem giỏ hàng
+                          </Link>
                         )}
                       </div>
-                    </Link>
+                    </article>
                   );
                 })}
           </div>
@@ -304,26 +347,66 @@ function HomePage() {
                 const displayPrice = hasSale ? item.sale_price : item.price;
 
                 return (
-                  <Link
-                    key={item.id}
-                    to={`/accessories?highlight=${item.slug}`}
-                    className="accessory-item"
-                  >
-                    <div className="accessory-visual">
-                      {item.image ? (
-                        <img
-                          src={resolveAssetUrl(item.image)}
-                          alt={item.name}
-                          className="accessory-img"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <AccessorySvg type="helmet" className="accessory-svg" />
+                  <article key={item.id} className="accessory-item">
+                    <Link
+                      to={`/accessories?highlight=${item.slug}`}
+                      className="home-product-link"
+                    >
+                      <div className="accessory-visual">
+                        {item.image ? (
+                          <img
+                            src={resolveAssetUrl(item.image)}
+                            alt={item.name}
+                            className="accessory-img"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <AccessorySvg type="helmet" className="accessory-svg" />
+                        )}
+                      </div>
+                      <h3 className="accessory-name">{item.name}</h3>
+                      <p className="accessory-price">{formatVnd(displayPrice)}</p>
+                    </Link>
+                    <div className="home-card-actions">
+                      <button
+                        type="button"
+                        className="home-add-cart-btn"
+                        onClick={() => {
+                          addItem({
+                            product_variant_id: item.id * 100 + 2,
+                            quantity: 1,
+                            product: {
+                              id: item.id,
+                              name: item.name,
+                              slug: item.slug,
+                              price: item.price,
+                              sale_price: item.sale_price,
+                              category_type: 'accessory',
+                              illustration: 'helmet',
+                              frame_color: '#1440e0',
+                              image_url: item.image || null,
+                            },
+                            variant: {
+                              id: item.id * 100 + 2,
+                              size: 'M',
+                              color: 'tiêu chuẩn',
+                              stock: 15,
+                            },
+                          });
+                          setAddedHomeId(`acc-${item.id}`);
+                        }}
+                      >
+                        {addedHomeId === `acc-${item.id}`
+                          ? 'Đã thêm vào giỏ ✓'
+                          : 'Thêm vào giỏ'}
+                      </button>
+                      {addedHomeId === `acc-${item.id}` && (
+                        <Link to="/cart" className="home-view-cart-link">
+                          Xem giỏ hàng
+                        </Link>
                       )}
                     </div>
-                    <h3 className="accessory-name">{item.name}</h3>
-                    <p className="accessory-price">{formatVnd(displayPrice)}</p>
-                  </Link>
+                  </article>
                 );
               })}
             </div>
