@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '../../api/auth';
+import AuthLayout from '../../components/common/AuthLayout';
+
+const labelStyle = { display: 'block', fontSize: 15, fontWeight: 600, marginBottom: 8, color: '#111827' };
+const inputStyle = { width: '100%', padding: '12px 14px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 16, boxSizing: 'border-box', outline: 'none' };
+const primaryBtnStyle = { width: '100%', padding: '13px 16px', borderRadius: 8, border: 'none', backgroundColor: '#1239E6', color: '#ffffff', fontSize: 16, fontWeight: 600, cursor: 'pointer' };
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -36,44 +41,41 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div style={{ maxWidth: 420, margin: '48px auto', padding: 24, border: '1px solid #e5e7eb', borderRadius: 8 }}>
-      <h2 style={{ marginBottom: 16 }}>Đặt lại mật khẩu</h2>
-      {error && <div style={{ color: '#dc2626', marginBottom: 12 }}>{error}</div>}
-      {message && <div style={{ color: '#16a34a', marginBottom: 12 }}>{message}</div>}
+    <AuthLayout title="Đặt lại mật khẩu">
+      {error && (
+        <div style={{ backgroundColor: '#fef2f2', color: '#dc2626', padding: '10px 12px', borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
+          {error}
+        </div>
+      )}
+      {message && (
+        <div style={{ backgroundColor: '#f0fdf4', color: '#16a34a', padding: '10px 12px', borderRadius: 8, marginBottom: 16, fontSize: 14 }}>
+          {message}
+        </div>
+      )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-          style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }}
-        />
-        <input
-          type="password"
-          placeholder="Mật khẩu mới"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }}
-        />
-        <input
-          type="password"
-          placeholder="Xác nhận mật khẩu mới"
-          value={passwordConfirmation}
-          onChange={(e) => setPasswordConfirmation(e.target.value)}
-          required
-          style={{ padding: 10, borderRadius: 6, border: '1px solid #d1d5db' }}
-        />
-        <button type="submit" disabled={loading} style={{ padding: 10, borderRadius: 6, cursor: 'pointer' }}>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div>
+          <label style={labelStyle}>Email</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inputStyle} />
+        </div>
+        <div>
+          <label style={labelStyle}>Mật khẩu mới</label>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required style={inputStyle} />
+        </div>
+        <div>
+          <label style={labelStyle}>Nhập lại mật khẩu mới</label>
+          <input type="password" value={passwordConfirmation} onChange={(e) => setPasswordConfirmation(e.target.value)} required style={inputStyle} />
+        </div>
+        <button type="submit" disabled={loading} style={primaryBtnStyle}>
           {loading ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
         </button>
       </form>
 
-      <div style={{ marginTop: 12, fontSize: 14 }}>
-        <Link to="/login">Quay lại đăng nhập</Link>
+      <div style={{ marginTop: 20, fontSize: 14 }}>
+        <Link to="/login" style={{ color: '#1239E6', fontWeight: 600, textDecoration: 'underline' }}>
+          Quay lại đăng nhập
+        </Link>
       </div>
-    </div>
+    </AuthLayout>
   );
 }
