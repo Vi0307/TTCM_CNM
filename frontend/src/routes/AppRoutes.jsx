@@ -5,6 +5,7 @@ import UserLayout from '../layouts/UserLayout.jsx';
 import AdminPlaceholderPage from '../pages/admin/AdminPlaceholderPage.jsx';
 import CategoriesBrandsPage from '../pages/admin/CategoriesBrandsPage.jsx';
 import HomePage from '../pages/user/HomePage.jsx';
+import UserProductsPage from '../pages/user/ProductsPage.jsx';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
 
@@ -36,24 +37,8 @@ function AppRoutes() {
     <Routes>
       <Route element={<UserLayout />}>
         <Route path="/" element={<HomePage />} />
-        <Route
-          path="/products"
-          element={
-            <UserPlaceholderPage
-              title="Danh sách xe đạp"
-              description="Trang danh sách và lọc sản phẩm xe đạp sẽ được kết nối API ở bước tiếp theo."
-            />
-          }
-        />
-        <Route
-          path="/accessories"
-          element={
-            <UserPlaceholderPage
-              title="Phụ tùng xe đạp"
-              description="Trang danh sách phụ tùng (bộ khung, bộ phanh, bộ truyền động, ghi đông...) đang được hoàn thiện."
-            />
-          }
-        />
+        <Route path="/products" element={<UserProductsPage />} />
+        <Route path="/accessories" element={<UserProductsPage />} />
         <Route
           path="/orders"
           element={
