@@ -1,0 +1,10 @@
+import axiosClient from './axiosClient.js';
+
+export async function fetchProducts(params = {}, signal) {
+  const response = await axiosClient.get('/products', { params, signal });
+  return response.data?.data ?? {
+    items: [],
+    pagination: { current_page: 1, last_page: 1, per_page: 9, total: 0 },
+    filters: { categories: [], brands: [] },
+  };
+}

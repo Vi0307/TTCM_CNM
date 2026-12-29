@@ -333,7 +333,7 @@ function HomePage() {
           <div className="accessories-box">
             <div className="accessories-cta-panel">
               <h2 className="accessories-cta-title">
-                Có xe rồi, thêm phụ tùng đi cho an toàn
+                Bạn muốn thay thế lại phụ tùng cho em xe đạp của mình ?
               </h2>
               <Link to="/accessories" className="btn-white">
                 Xem phụ tùng

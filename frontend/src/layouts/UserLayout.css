@@ -541,6 +541,15 @@
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+.shop-dropdown-item--btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .shop-dropdown-item:hover {
   background-color: var(--shop-bg-hero);
   color: var(--shop-primary);
