@@ -6,6 +6,7 @@ import AdminPlaceholderPage from '../pages/admin/AdminPlaceholderPage.jsx';
 import CategoriesBrandsPage from '../pages/admin/CategoriesBrandsPage.jsx';
 import HomePage from '../pages/user/HomePage.jsx';
 import CartPage from '../pages/user/CartPage.jsx';
+import CheckoutPage from '../pages/user/CheckoutPage.jsx';
 import UserProductsPage from '../pages/user/ProductsPage.jsx';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
@@ -51,6 +52,7 @@ function AppRoutes() {
           }
         />
         <Route path="/cart" element={<CartPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
         <Route
           path="/login"
           element={
