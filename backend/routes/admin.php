@@ -4,6 +4,7 @@
 
 use App\Http\Controllers\Api\Admin\BrandController;
 use App\Http\Controllers\Api\Admin\CategoryController;
+use App\Http\Controllers\Api\Admin\OrderController;
 use App\Http\Controllers\Api\Admin\ProductController;
 use App\Http\Controllers\Api\Admin\ProductImageController;
 use Illuminate\Support\Facades\Route;
@@ -41,4 +42,10 @@ Route::middleware($adminMiddleware)->group(function () {
     Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
     Route::patch('/products/{product}/images', [ProductImageController::class, 'reorder']);
     Route::delete('/images/{image}', [ProductImageController::class, 'destroy']);
+
+    // Quản lý đơn hàng (danh sách, chi tiết kèm lịch sử thanh toán, đổi trạng thái, hủy đơn)
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get('/orders/{id}', [OrderController::class, 'show'])->whereNumber('id');
+    Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus'])->whereNumber('id');
+    Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel'])->whereNumber('id');
 });
