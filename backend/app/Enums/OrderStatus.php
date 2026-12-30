@@ -5,8 +5,8 @@ namespace App\Enums;
 enum OrderStatus: string
 {
     case Pending = 'pending';
-    case Processing = 'processing';
-    case Shipped = 'shipped';
-    case Delivered = 'delivered';
+    case Confirmed = 'confirmed';
+    case Shipping = 'shipping';
+    case Completed = 'completed';
     case Cancelled = 'cancelled';
 }
