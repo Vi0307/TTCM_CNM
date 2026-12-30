@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import axiosClient from '../../api/axiosClient.js';
 
 function ChatbotWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -11,21 +13,36 @@ function ChatbotWidget() {
     },
   ]);
 
-  function handleSend(event) {
+  async function handleSend(event) {
     event.preventDefault();
     const text = input.trim();
-    if (!text) return;
+    if (!text || sending) return;
 
+    const userId = Date.now();
+    const botId = userId + 1;
     setMessages((prev) => [
       ...prev,
-      { id: Date.now(), sender: 'user', text },
-      {
-        id: Date.now() + 1,
-        sender: 'bot',
-        text: 'Trợ lý AI sẽ kết nối API chatbot (/api/chat) ở bước tiếp theo để tư vấn chi tiết cho bạn.',
-      },
+      { id: userId, sender: 'user', text },
+      { id: botId, sender: 'bot', text: 'Đang tìm thông tin trong tài liệu...' },
     ]);
     setInput('');
+    setSending(true);
+
+    try {
+      const { data } = await axiosClient.post('/chat', { message: text });
+      setMessages((prev) => prev.map((message) => (
+        message.id === botId
+          ? { ...message, text: data.reply || data.answer || 'Chưa nhận được câu trả lời.', sources: data.sources || [] }
+          : message
+      )));
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || 'Không kết nối được trợ lý. Bạn thử lại sau nhé.';
+      setMessages((prev) => prev.map((message) => (
+        message.id === botId ? { ...message, text: errorMessage } : message
+      )));
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -66,10 +83,11 @@ function ChatbotWidget() {
               className="chatbot-panel-input"
               placeholder="Nhập câu hỏi của bạn..."
               value={input}
+              disabled={sending}
               onChange={(event) => setInput(event.target.value)}
             />
-            <button type="submit" className="chatbot-panel-send">
-              Gửi
+            <button type="submit" className="chatbot-panel-send" disabled={sending || !input.trim()}>
+              {sending ? '...' : 'Gửi'}
             </button>
           </form>
         </section>

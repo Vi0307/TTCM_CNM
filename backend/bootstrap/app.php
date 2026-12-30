@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Nạp riêng file routes/admin.php với tiền tố /api/admin để không sửa đè routes/api.php của nhóm.
         then: function () {
             Route::middleware('api')
+                ->prefix('api')
+                ->group(base_path('routes/chat.php'));
+
+            Route::middleware('api')
                 ->prefix('api/admin')
                 ->group(base_path('routes/admin.php'));
 
