@@ -20,6 +20,35 @@ function formatVnd(amount) {
   return `${new Intl.NumberFormat('vi-VN').format(amount)} ₫`;
 }
 
+const ORDER_STATUS_LABEL = {
+  pending: 'Chờ xác nhận',
+  confirmed: 'Đã xác nhận',
+  shipping: 'Đang giao',
+  completed: 'Hoàn thành',
+  cancelled: 'Đã hủy',
+};
+
+const PAYMENT_STATUS_LABEL = {
+  pending: 'Chờ thanh toán',
+  paid: 'Đã thanh toán',
+  failed: 'Thanh toán thất bại',
+  cancelled: 'Đã hủy',
+  refunded: 'Đã hoàn tiền',
+};
+
+function formatDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function CheckoutPage() {
   const items = useCartStore((state) => state.items);
   const isLoading = useCartStore((state) => state.isLoading);
@@ -168,7 +197,12 @@ function CheckoutPage() {
     return (
       <section className="checkout-page">
         <div className="shop-container">
-          <div className="checkout-success-card">
+          <div className="checkout-success-card checkout-success-card--center">
+            <div className="checkout-status-icon checkout-status-icon--loading" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+              </svg>
+            </div>
             <h1 className="checkout-success-title">
               Đang xác nhận thanh toán Stripe...
             </h1>
@@ -182,37 +216,70 @@ function CheckoutPage() {
   }
 
   if (stripeResult) {
+    const orderStatusText =
+      ORDER_STATUS_LABEL[stripeResult.order_status] || stripeResult.order_status;
+    const paymentStatusText =
+      PAYMENT_STATUS_LABEL[stripeResult.payment_status] ||
+      stripeResult.payment_status;
+    const paidAtText = formatDateTime(stripeResult.paid_at);
+
     return (
       <section className="checkout-page">
         <div className="shop-container">
           <div className="checkout-success-card">
-            <h1 className="checkout-success-title">
-              Thanh toán Stripe thành công #{stripeResult.order_id}
-            </h1>
-            <p className="checkout-success-desc">
-              Giao dịch qua thẻ ngân hàng đã được xác nhận và đơn hàng đang được xử lý.
-            </p>
-            <div className="checkout-success-meta">
-              <p>
-                <strong>Trạng thái đơn hàng:</strong> {stripeResult.order_status}
-              </p>
-              <p>
-                <strong>Trạng thái thanh toán:</strong> {stripeResult.payment_status}
-              </p>
-              <p>
-                <strong>Số tiền đã thanh toán:</strong>{' '}
-                {formatVnd(stripeResult.amount)}
+            <div className="checkout-success-head">
+              <div className="checkout-status-icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </div>
+              <h1 className="checkout-success-title">
+                Thanh toán thành công
+              </h1>
+              <p className="checkout-success-desc">
+                Giao dịch qua thẻ ngân hàng (Stripe) cho đơn hàng{' '}
+                <strong>#{stripeResult.order_id}</strong> đã được xác nhận.
               </p>
             </div>
+
+            <div className="checkout-success-meta">
+              <div className="checkout-success-row">
+                <span>Mã đơn hàng</span>
+                <strong>#{stripeResult.order_id}</strong>
+              </div>
+              <div className="checkout-success-row">
+                <span>Trạng thái đơn hàng</span>
+                <span className="checkout-pill checkout-pill--blue">
+                  {orderStatusText}
+                </span>
+              </div>
+              <div className="checkout-success-row">
+                <span>Trạng thái thanh toán</span>
+                <span className="checkout-pill checkout-pill--green">
+                  {paymentStatusText}
+                </span>
+              </div>
+              {paidAtText && (
+                <div className="checkout-success-row">
+                  <span>Thời gian thanh toán</span>
+                  <span>{paidAtText}</span>
+                </div>
+              )}
+              <div className="checkout-success-row checkout-success-row--total">
+                <span>Số tiền đã thanh toán</span>
+                <strong>{formatVnd(stripeResult.amount)}</strong>
+              </div>
+            </div>
+
             <div className="checkout-success-actions">
+              <Link to="/orders" className="checkout-secondary-btn">
+                Xem đơn hàng của tôi
+              </Link>
               <Link
                 to="/products"
                 className="checkout-submit-btn checkout-success-btn"
               >
                 Tiếp tục mua sắm
-              </Link>
-              <Link to="/orders" className="checkout-back-link">
-                Xem đơn hàng của tôi
               </Link>
             </div>
           </div>
