@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\User;
 
 use App\Http\Controllers\Controller;
+use App\Services\OrderCancellationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -203,10 +204,12 @@ class StripePaymentController extends Controller
         }
 
         $now = now();
+        $expiredOrderId = null;
 
-        DB::transaction(function () use ($event, $now) {
+        DB::transaction(function () use ($event, $now, &$expiredOrderId) {
             DB::table('stripe_events')->insert([
                 'event_id' => $event->id,
+                'type' => $event->type,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -237,15 +240,21 @@ class StripePaymentController extends Controller
                 }
             } elseif ($event->type === 'checkout.session.expired') {
                 $session = $event->data->object;
-                DB::table('payments')
+                $payment = DB::table('payments')
                     ->where('stripe_session_id', $session->id)
                     ->where('status', 'pending')
-                    ->update([
-                        'status' => 'cancelled',
-                        'updated_at' => $now,
-                    ]);
+                    ->first();
+
+                if ($payment) {
+                    $expiredOrderId = (int) $payment->order_id;
+                }
             }
         });
+
+        // Gọi OrderCancellationService ngoài transaction để hủy đơn, đổi payment -> cancelled và cộng lại tồn kho an toàn
+        if ($expiredOrderId !== null) {
+            app(OrderCancellationService::class)->cancel($expiredOrderId, ['pending']);
+        }
 
         return response()->json(['received' => true]);
     }
