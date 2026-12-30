@@ -31,10 +31,13 @@ function formatVnd(amount) {
 
 function parseErrorMessage(error, fallback) {
   if (!error?.response) {
-    return 'Không thể kết nối tới máy chủ API. Hãy kiểm tra backend đang chạy.';
+    return 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.';
   }
   if (error.response.status === 401) {
-    return 'Chưa đăng nhập hoặc chưa bật ADMIN_AUTH_BYPASS=true ở backend/.env (chế độ local).';
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  if (error.response.status === 403) {
+    return 'Bạn không có quyền thực hiện thao tác này.';
   }
   return error.response.data?.message || fallback;
 }

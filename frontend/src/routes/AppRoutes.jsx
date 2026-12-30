@@ -1,5 +1,6 @@
 // Khai báo toàn bộ đường dẫn (route) của ứng dụng: trang bán hàng (/) và khu vực quản trị (/admin/*).
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import AdminRouteGuard from '../components/admin/AdminRouteGuard.jsx';
 import AdminLayout from '../layouts/AdminLayout.jsx';
 import UserLayout from '../layouts/UserLayout.jsx';
 import AdminPlaceholderPage from '../pages/admin/AdminPlaceholderPage.jsx';
@@ -63,8 +64,10 @@ function AppRoutes() {
         <Route path="/auth/social-callback" element={<SocialCallbackPage />} />
       </Route>
 
-      {/* Route lồng nhau giúp giữ cố định khung AdminLayout (sidebar) khi chuyển giữa các trang con */}
-      <Route path="/admin" element={<AdminLayout />}>
+      {/* Bọc toàn bộ khu vực /admin/* trong AdminRouteGuard để chỉ tài khoản admin mới vào được */}
+      <Route element={<AdminRouteGuard />}>
+        {/* Route lồng nhau giúp giữ cố định khung AdminLayout (sidebar) khi chuyển giữa các trang con */}
+        <Route path="/admin" element={<AdminLayout />}>
         <Route
           index
           element={
@@ -170,6 +173,7 @@ function AppRoutes() {
             />
           }
         />
+        </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

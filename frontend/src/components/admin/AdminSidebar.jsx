@@ -15,7 +15,12 @@ const ADMIN_MENU_ITEMS = [
   { label: 'Hội thoại chatbot', to: '/admin/conversations' },
 ];
 
-function AdminSidebar({ isOpen = false, onNavigate, onLogout }) {
+function AdminSidebar({
+  isOpen = false,
+  onNavigate,
+  onLogout,
+  isLoggingOut = false,
+}) {
   return (
     <aside
       className={`admin-sidebar ${isOpen ? 'admin-sidebar--open' : ''}`}
@@ -55,9 +60,10 @@ function AdminSidebar({ isOpen = false, onNavigate, onLogout }) {
         <button
           type="button"
           onClick={onLogout}
+          disabled={isLoggingOut}
           className="admin-sidebar__footer-link"
         >
-          Đăng xuất
+          {isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
         </button>
       </div>
     </aside>
