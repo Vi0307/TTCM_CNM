@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\CategoryController;
 use App\Http\Controllers\Api\Admin\OrderController;
 use App\Http\Controllers\Api\Admin\ProductController;
 use App\Http\Controllers\Api\Admin\ProductImageController;
+use App\Http\Controllers\Api\Admin\ReportController;
 use Illuminate\Support\Facades\Route;
 
 // TODO: Gỡ cơ chế bỏ qua xác thực tạm thời này ngay khi Hải hoàn thành đăng nhập Sanctum cho Admin.
@@ -42,6 +43,8 @@ Route::middleware($adminMiddleware)->group(function () {
     Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
     Route::patch('/products/{product}/images', [ProductImageController::class, 'reorder']);
     Route::delete('/images/{image}', [ProductImageController::class, 'destroy']);
+
+    Route::get('/reports', [ReportController::class, 'index']);
 
     // Quản lý đơn hàng (danh sách, chi tiết kèm lịch sử thanh toán, đổi trạng thái, hủy đơn)
     Route::get('/orders', [OrderController::class, 'index']);
