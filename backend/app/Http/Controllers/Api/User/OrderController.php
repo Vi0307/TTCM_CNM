@@ -371,45 +371,38 @@ class OrderController extends Controller
 
         $userId = $this->resolveUserId($request);
 
-        $order = DB::table('orders')
-            ->where('id', $id)
-            ->where('user_id', $userId)
-            ->first();
+        // Khóa đơn trong lúc ghi để hai lần bấm không tạo hai yêu cầu.
+        return DB::transaction(function () use ($id, $userId, $validated) {
+            $order = DB::table('orders')
+                ->where('id', $id)
+                ->where('user_id', $userId)
+                ->lockForUpdate()
+                ->first();
 
-        if (!$order) {
-            return response()->json(['message' => 'Không tìm thấy đơn hàng.'], 404);
-        }
+            if (!$order) {
+                return response()->json(['message' => 'Không tìm thấy đơn hàng.'], 404);
+            }
 
-        if ($order->status !== 'completed') {
-            return response()->json([
-                'message' => 'Chỉ có thể yêu cầu hoàn hàng khi đơn đã giao thành công.',
-            ], 422);
-        }
+            if ($order->status !== 'completed') {
+                return response()->json([
+                    'message' => 'Chỉ có thể yêu cầu hoàn hàng khi đơn đã giao thành công.',
+                ], 422);
+            }
 
-        $now = now();
-        $reasonText = trim($validated['reason']);
-        $updatedNote = trim(($order->note ? $order->note . "\n" : '') . "[Yêu cầu hoàn hàng]: {$reasonText}");
+            if (str_contains($order->note ?? '', '[Yêu cầu hoàn hàng]')) {
+                return response()->json(['message' => 'Đơn hàng đã có yêu cầu hoàn hàng.'], 422);
+            }
 
-        DB::transaction(function () use ($order, $updatedNote, $now) {
-            DB::table('orders')
-                ->where('id', $order->id)
-                ->update([
-                    'note' => $updatedNote,
-                    'updated_at' => $now,
-                ]);
+            // Khách mới gửi yêu cầu, chưa có giao dịch hoàn tiền hay nhập lại kho.
+            $reason = trim($validated['reason']);
+            $note = trim(($order->note ?? '') . "\n[Yêu cầu hoàn hàng]: {$reason}");
+            DB::table('orders')->where('id', $id)->update([
+                'note' => $note,
+                'updated_at' => now(),
+            ]);
 
-            DB::table('payments')
-                ->where('order_id', $order->id)
-                ->where('status', 'paid')
-                ->update([
-                    'status' => 'refunded',
-                    'updated_at' => $now,
-                ]);
+            return response()->json(['message' => 'Đã gửi yêu cầu hoàn hàng.']);
         });
-
-        return response()->json([
-            'message' => 'Đã gửi yêu cầu hoàn hàng.',
-        ]);
     }
 
     /**

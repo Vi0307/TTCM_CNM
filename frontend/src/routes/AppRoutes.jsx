@@ -14,8 +14,11 @@ import UserProductsPage from '../pages/user/ProductsPage.jsx';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
+import ReportsPage from '../pages/admin/ReportsPage.jsx';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import SocialCallbackPage from '../pages/auth/SocialCallbackPage';
+import OrderDetailPage from '../pages/admin/OrderDetailPage.jsx';
+import OrdersPage from '../pages/admin/OrdersPage.jsx';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
 
@@ -91,26 +94,10 @@ function AppRoutes() {
           path="brands"
           element={<Navigate to="/admin/categories-brands" replace />}
         />
-        <Route
-          path="orders"
-          element={
-            <AdminPlaceholderPage
-              title="Đơn hàng"
-              subtitle="Kế hoạch ngày 31/12"
-              description="Trang danh sách đơn hàng, chi tiết đơn, đổi trạng thái và hủy đơn sẽ được làm ở bước tiếp theo."
-            />
-          }
-        />
-        <Route
-          path="payments"
-          element={
-            <AdminPlaceholderPage
-              title="Thanh toán"
-              subtitle="Hướng phát triển"
-              description="Lịch sử thanh toán sẽ hiển thị trong chi tiết đơn hàng; chức năng hoàn tiền nằm trong hướng phát triển."
-            />
-          }
-        />
+        <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders/:id" element={<OrderDetailPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="payments" element={<Navigate to="/admin/reports?tab=payments" replace />} />
         <Route
           path="users"
           element={

@@ -7,7 +7,7 @@ const ADMIN_MENU_ITEMS = [
   { label: 'Sản phẩm', to: '/admin/products' },
   { label: 'Danh mục và hãng', to: '/admin/categories-brands' },
   { label: 'Đơn hàng', to: '/admin/orders' },
-  { label: 'Thanh toán', to: '/admin/payments' },
+  { label: 'Báo cáo', to: '/admin/reports' },
   { label: 'Người dùng', to: '/admin/users' },
   { label: 'Đánh giá', to: '/admin/reviews' },
   { label: 'Banner', to: '/admin/banners' },

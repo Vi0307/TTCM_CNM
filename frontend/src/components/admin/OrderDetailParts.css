@@ -1,0 +1,621 @@
+/* Kiểu dáng dùng chung cho nhãn trạng thái, tiến trình 4 bước, danh sách sản phẩm, lịch sử thanh toán và thao tác đơn hàng. */
+
+/* =========================================================
+   Nhãn trạng thái đơn hàng (luôn kèm chấm màu + chữ rõ ràng)
+   ========================================================= */
+
+.order-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.order-badge__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+/* Chờ xác nhận = vàng */
+.order-badge--pending {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+/* Đã xác nhận = xanh dương đậm (chàm) */
+.order-badge--confirmed {
+  background-color: #e0e7ff;
+  color: #1e40af;
+  border-color: #c7d2fe;
+}
+
+/* Đang giao = xanh dương sáng (xanh da trời) để phân biệt rõ với Đã xác nhận */
+.order-badge--shipping {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+/* Hoàn thành = xanh lá */
+.order-badge--completed {
+  background-color: var(--admin-success-bg);
+  color: var(--admin-success-text);
+  border-color: #b7e4cc;
+}
+
+/* Đã hủy = xám */
+.order-badge--cancelled {
+  background-color: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+/* Nhãn trạng thái thanh toán */
+.order-payment-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.order-payment-badge--pending {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.order-payment-badge--paid {
+  background-color: var(--admin-success-bg);
+  color: var(--admin-success-text);
+}
+
+.order-payment-badge--failed {
+  background-color: var(--admin-danger-bg);
+  color: var(--admin-danger-text);
+}
+
+.order-payment-badge--cancelled {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.order-payment-badge--refunded {
+  background-color: #f3e8ff;
+  color: #6b21a8;
+}
+
+.order-method-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: #f1f5f9;
+  color: var(--admin-text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.order-return-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background-color: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* =========================================================
+   Thanh tiến trình 4 bước (không ghi giờ từng bước)
+   ========================================================= */
+
+.order-progress {
+  list-style: none;
+  margin: 0;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  background-color: var(--admin-bg-subtle);
+  border: 1px solid var(--admin-border-light);
+  border-radius: 8px;
+}
+
+.order-progress__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.order-progress__track {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.order-progress__node {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  border: 2px solid #cbd5e1;
+  background-color: #ffffff;
+  color: var(--admin-text-secondary);
+}
+
+/* Nối tâm hai vòng tròn, chừa 6px mỗi bên và tính cả khe cột 8px. */
+.order-progress__line {
+  position: absolute;
+  top: 11px;
+  left: calc(50% + 18px);
+  width: calc(100% + 8px - 36px);
+  height: 2px;
+  background-color: #d8dee5;
+  border-radius: 2px;
+}
+
+.order-progress__line--done {
+  background-color: var(--admin-primary);
+}
+
+.order-progress__label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--admin-text-secondary);
+}
+
+.order-progress__step--done .order-progress__node {
+  background-color: var(--admin-success-text);
+  border-color: var(--admin-success-text);
+  color: #ffffff;
+}
+
+.order-progress__step--done .order-progress__label {
+  color: var(--admin-text-primary);
+}
+
+.order-progress__step--current .order-progress__node {
+  background-color: var(--admin-primary);
+  border-color: var(--admin-primary);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(20, 64, 224, 0.16);
+}
+
+.order-progress__step--current .order-progress__label {
+  color: var(--admin-primary);
+  font-weight: 700;
+}
+
+.order-cancelled-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid var(--admin-border-light);
+}
+
+.order-cancelled-banner__text {
+  font-size: 14px;
+  color: var(--admin-text-secondary);
+}
+
+/* =========================================================
+   Khối nội dung dùng chung (thông tin, sản phẩm, thanh toán)
+   ========================================================= */
+
+.order-section {
+  overflow-wrap: anywhere;
+  background-color: #ffffff;
+  border: 1px solid var(--admin-border-light);
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+
+.order-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.order-section__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--admin-text-primary);
+}
+
+.order-section__empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--admin-text-secondary);
+}
+
+.order-info-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.order-info-list__row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.order-info-list__row dt {
+  color: var(--admin-text-secondary);
+  font-weight: 600;
+}
+
+.order-info-list__row dd {
+  margin: 0;
+  color: var(--admin-text-primary);
+  font-weight: 500;
+  min-width: 0;
+}
+
+.order-info-list__payment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.order-note-text {
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.order-muted {
+  color: var(--admin-text-secondary) !important;
+  font-weight: 400 !important;
+}
+
+.order-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.order-break-word {
+  word-break: break-word;
+}
+
+/* Danh sách sản phẩm */
+.order-items-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.order-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #edf1f5;
+}
+
+.order-item:first-child {
+  padding-top: 0;
+}
+
+.order-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.order-item__thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  border: 1px solid var(--admin-border-light);
+  background-color: #ffffff;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.order-item__thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.order-item__thumb--empty {
+  background-color: #f1f5f9;
+  color: #94a3b8;
+}
+
+.order-item__info {
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-width: 0;
+}
+
+.order-item__name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--admin-text-primary);
+}
+
+.order-item__variant {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--admin-text-secondary);
+}
+
+.order-item__unit {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--admin-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-item__subtotal {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--admin-text-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-total-row {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--admin-border-light);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order-total-row__label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--admin-text-secondary);
+}
+
+.order-total-row__value {
+  text-align: right;
+  white-space: nowrap;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--admin-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lịch sử thanh toán */
+.order-payments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.order-payment-item {
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid #edf1f5;
+  background-color: var(--admin-bg-subtle);
+}
+
+.order-payment-item__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.order-payment-item__left {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.order-payment-item__id {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-text-secondary);
+}
+
+.order-payment-item__amount {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--admin-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-payment-item__meta {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--admin-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-payment-item__refs {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--admin-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.order-payment-item__refs code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  color: var(--admin-text-primary);
+}
+
+/* =========================================================
+   Khu vực thao tác dùng chung (Drawer footer & Detail card)
+   ========================================================= */
+
+.order-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.order-actions__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-actions__reason {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: #f1f5f9;
+  color: var(--admin-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.order-actions__reason--warn {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.order-actions__reason--sync {
+  background-color: #eef3ff;
+  color: var(--admin-primary);
+  border: 1px solid #c7d6ff;
+}
+
+.order-actions__buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.order-actions--drawer .order-actions__buttons {
+  justify-content: flex-end;
+}
+
+.order-actions--card .order-actions__buttons {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.order-actions--card .order-actions__buttons .admin-btn {
+  width: 100%;
+}
+
+.order-actions__buttons .admin-btn:disabled {
+  opacity: 1;
+  color: #475569;
+  background-color: #e9eef4;
+  border-color: #cbd5e1;
+}
+
+.order-btn-cancel-outline {
+  background-color: #ffffff;
+  color: var(--admin-danger-text);
+  border-color: #f3b8b3;
+}
+
+.order-btn-cancel-outline:hover:not(:disabled) {
+  background-color: var(--admin-danger-bg);
+  border-color: var(--admin-danger-text);
+}
+
+.order-action-terminal {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--admin-text-secondary);
+}
+
+@media (max-width: 480px) {
+  .order-section {
+    padding: 14px;
+  }
+
+  .order-item {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+
+  .order-item__subtotal {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  .order-actions--drawer .order-actions__buttons .admin-btn {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .order-progress {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .order-progress__line {
+    display: none;
+  }
+
+  .order-info-list__row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

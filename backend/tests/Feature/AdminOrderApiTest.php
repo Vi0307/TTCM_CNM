@@ -104,6 +104,61 @@ class AdminOrderApiTest extends TestCase
         ]);
     }
 
+    public function test_admin_bi_khoa_khong_duoc_xem_hay_thay_doi_don_du_dang_dang_nhap(): void
+    {
+        $id = $this->createOrder();
+        $this->actingAs($this->admin, 'sanctum')->getJson('/api/admin/orders')->assertOk();
+        $this->admin->update(['is_locked' => true]);
+
+        $this->getJson('/api/admin/orders')->assertForbidden();
+        $this->getJson("/api/admin/orders/$id")->assertForbidden();
+        $this->patchJson("/api/admin/orders/$id/status", ['status' => 'confirmed'])->assertForbidden();
+        $this->postJson("/api/admin/orders/$id/cancel")->assertForbidden();
+        $this->assertDatabaseHas('orders', ['id' => $id, 'status' => 'pending']);
+        $this->assertDatabaseHas('product_variants', ['id' => $this->variantId, 'stock' => 6]);
+    }
+
+    public function test_yeu_cau_hoan_hang_giu_nguyen_thanh_toan_va_khong_ghi_trung(): void
+    {
+        foreach (['cod', 'stripe'] as $method) {
+            $id = $this->createOrder([
+                'status' => 'completed',
+                'note' => 'Giao buổi sáng',
+                'payment_method' => $method,
+                'payments' => [['status' => 'paid', 'paid' => true]],
+            ]);
+            $payments = DB::table('payments')->where('order_id', $id);
+            $before = $payments->get()->all();
+            $this->actingAs($this->customer, 'sanctum');
+            $this->postJson("/api/orders/$id/return", ['reason' => 'Sai cỡ'])->assertOk();
+            $this->postJson("/api/orders/$id/return", ['reason' => 'Gửi lại'])->assertStatus(422);
+            $this->getJson('/api/orders')->assertOk()
+                ->assertJsonPath('data.0.id', $id)
+                ->assertJsonPath('data.0.return_requested', true)
+                ->assertJsonPath('data.0.payment.status', 'paid');
+
+            $this->actingAs($this->admin, 'sanctum')->getJson("/api/admin/orders/$id")
+                ->assertOk()
+                ->assertJsonPath('data.status', 'completed')
+                ->assertJsonPath('data.payment_status', 'paid')
+                ->assertJsonPath('data.return_requested', true)
+                ->assertJsonPath('data.note', "Giao buổi sáng\n[Yêu cầu hoàn hàng]: Sai cỡ");
+            $this->assertEquals($before, $payments->get()->all());
+            $this->assertDatabaseHas('product_variants', ['id' => $this->variantId, 'stock' => 6]);
+        }
+    }
+
+    public function test_tu_choi_yeu_cau_hoan_hang_khong_hop_le(): void
+    {
+        $id = $this->createOrder(['status' => 'shipping']);
+        $other = $this->createOrder(['status' => 'completed', 'user_id' => $this->admin->id]);
+        $this->actingAs($this->customer, 'sanctum');
+        $this->postJson("/api/orders/$id/return", ['reason' => 'Sai cỡ'])->assertStatus(422);
+        $this->postJson("/api/orders/$other/return", ['reason' => 'Sai cỡ'])->assertNotFound();
+        $this->postJson("/api/orders/$id/return", ['reason' => ''])->assertJsonValidationErrors('reason');
+        $this->assertSame(0, DB::table('orders')->whereNotNull('note')->count());
+    }
+
     public function test_chua_dang_nhap_tra_401_va_khach_thuong_tra_403(): void
     {
         $orderId = $this->createOrder();

@@ -11,8 +11,14 @@ class AdminMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || $request->user()->role !== UserRole::Admin->value) {
+        $user = $request->user();
+        if (!$user || $user->role !== UserRole::Admin->value) {
             return response()->json(['message' => 'Forbidden'], Response::HTTP_FORBIDDEN);
+        }
+
+        // Tài khoản có thể bị khóa sau khi đăng nhập.
+        if ($user->is_locked) {
+            return response()->json(['message' => 'Tài khoản đã bị khóa.'], Response::HTTP_FORBIDDEN);
         }
 
         return $next($request);

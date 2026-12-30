@@ -1,6 +1,6 @@
 // Hộp thoại xác nhận dùng chung trong trang quản trị: hỗ trợ xác nhận xóa, giải thích không thể xóa và xác nhận bỏ thay đổi đang nhập dở.
 
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import './admin-ui.css';
 
 function ConfirmDeleteModal({
@@ -18,11 +18,30 @@ function ConfirmDeleteModal({
   onConfirm,
 }) {
   const titleId = useId();
+  const cancelRef = useRef(null);
+  const confirmRef = useRef(null);
+
+  // Chọn hành động an toàn trước, tránh nhấn Enter xác nhận ngoài ý muốn.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const trigger = document.activeElement;
+    cancelRef.current?.focus();
+    return () => {
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, [open]);
 
   // Cho phép nhấn phím Esc để đóng hộp thoại khi không đang xử lý API.
   useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (event) => {
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        const next = document.activeElement === cancelRef.current && confirmRef.current
+          ? confirmRef.current
+          : cancelRef.current;
+        next?.focus();
+      }
       if (event.key === 'Escape' && !isDeleting) {
         event.preventDefault();
         onCancel?.();
@@ -56,6 +75,7 @@ function ConfirmDeleteModal({
           <button
             type="button"
             className="admin-btn admin-btn--secondary"
+            ref={cancelRef}
             onClick={onCancel}
             disabled={isDeleting}
           >
@@ -66,6 +86,7 @@ function ConfirmDeleteModal({
             <button
               type="button"
               className={`admin-btn admin-btn--${confirmVariant}`}
+              ref={confirmRef}
               onClick={onConfirm}
               disabled={isDeleting}
             >
