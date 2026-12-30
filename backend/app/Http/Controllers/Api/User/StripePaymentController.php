@@ -131,28 +131,8 @@ class StripePaymentController extends Controller
 
         // Nếu Stripe xác nhận đã thanh toán thành công (`payment_status === 'paid'`)
         if ($session->payment_status === 'paid') {
-            $now = now();
-
-            DB::transaction(function () use ($payment, $session, $now) {
-                DB::table('payments')
-                    ->where('id', $payment->id)
-                    ->update([
-                        'status' => 'paid',
-                        'payment_intent_id' => is_string($session->payment_intent)
-                            ? $session->payment_intent
-                            : ($session->payment_intent->id ?? null),
-                        'paid_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-
-                // Cập nhật trạng thái đơn hàng từ `pending` -> `confirmed`
-                DB::table('orders')
-                    ->where('id', $payment->order_id)
-                    ->where('status', 'pending')
-                    ->update([
-                        'status' => 'confirmed',
-                        'updated_at' => $now,
-                    ]);
+            DB::transaction(function () use ($payment, $session) {
+                $this->markSessionPaid((int) $payment->id, $session);
             });
         }
 
@@ -221,22 +201,7 @@ class StripePaymentController extends Controller
                     ->first();
 
                 if ($payment && $session->payment_status === 'paid') {
-                    DB::table('payments')
-                        ->where('id', $payment->id)
-                        ->update([
-                            'status' => 'paid',
-                            'payment_intent_id' => $session->payment_intent ?? null,
-                            'paid_at' => $now,
-                            'updated_at' => $now,
-                        ]);
-
-                    DB::table('orders')
-                        ->where('id', $payment->order_id)
-                        ->where('status', 'pending')
-                        ->update([
-                            'status' => 'confirmed',
-                            'updated_at' => $now,
-                        ]);
+                    $this->markSessionPaid((int) $payment->id, $session);
                 }
             } elseif ($event->type === 'checkout.session.expired') {
                 $session = $event->data->object;
@@ -257,5 +222,50 @@ class StripePaymentController extends Controller
         }
 
         return response()->json(['received' => true]);
+    }
+
+    /**
+     * Đánh dấu giao dịch đã thanh toán và xác nhận đơn hàng.
+     * Khóa dòng payment và giữ nguyên `paid_at` đầu tiên nếu giao dịch đã `paid`
+     * (tránh ghi đè ngày doanh thu khi khách F5 hoặc webhook đến sau verify).
+     */
+    private function markSessionPaid(int $paymentId, object $session): void
+    {
+        $lockedPayment = DB::table('payments')
+            ->where('id', $paymentId)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$lockedPayment) {
+            return;
+        }
+
+        // Nếu giao dịch đã ở trạng thái `paid` và đã có `paid_at`, giữ nguyên thời điểm thanh toán đầu tiên
+        if ($lockedPayment->status === 'paid' && $lockedPayment->paid_at !== null) {
+            return;
+        }
+
+        $now = now();
+        $paymentIntentId = is_string($session->payment_intent)
+            ? $session->payment_intent
+            : ($session->payment_intent->id ?? null);
+
+        DB::table('payments')
+            ->where('id', $lockedPayment->id)
+            ->update([
+                'status' => 'paid',
+                'payment_intent_id' => $paymentIntentId ?? $lockedPayment->payment_intent_id,
+                'paid_at' => $lockedPayment->paid_at ?? $now,
+                'updated_at' => $now,
+            ]);
+
+        // Cập nhật trạng thái đơn hàng từ `pending` -> `confirmed`
+        DB::table('orders')
+            ->where('id', $lockedPayment->order_id)
+            ->where('status', 'pending')
+            ->update([
+                'status' => 'confirmed',
+                'updated_at' => $now,
+            ]);
     }
 }
