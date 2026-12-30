@@ -94,7 +94,7 @@ function createEmptyVariant() {
 function parseApiError(error, fallbackMessage) {
   if (!error?.response) {
     return {
-      message: 'Không thể kết nối tới máy chủ API. Hãy kiểm tra backend đang chạy.',
+      message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
       fieldErrors: {},
     };
   }
@@ -107,6 +107,20 @@ function parseApiError(error, fallbackMessage) {
     const val = rawErrors[key];
     fieldErrors[key] = Array.isArray(val) ? val[0] : String(val);
   });
+
+  if (status === 401) {
+    return {
+      message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+      fieldErrors,
+    };
+  }
+
+  if (status === 403) {
+    return {
+      message: 'Bạn không có quyền thực hiện thao tác này.',
+      fieldErrors,
+    };
+  }
 
   if (status === 413) {
     return {

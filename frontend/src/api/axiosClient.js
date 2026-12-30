@@ -1,6 +1,7 @@
 // Cấu hình Axios dùng chung cho toàn bộ Frontend khi gọi API Laravel.
 
 import axios from 'axios';
+import useAuthStore from '../stores/useAuthStore.js';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
@@ -19,7 +20,6 @@ const axiosClient = axios.create({
 });
 
 axiosClient.interceptors.request.use((config) => {
-  // TODO: Đồng bộ tên khóa token sau khi Hải hoàn thiện luồng đăng nhập Sanctum.
   const token =
     localStorage.getItem('auth_token') ||
     localStorage.getItem('token') ||
@@ -29,6 +29,36 @@ axiosClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+axiosClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // Khi API trả 401 (chưa đăng nhập hoặc token hết hạn/bị thu hồi): xóa token cũ, làm sạch store và đưa về /login.
+    if (error.response?.status === 401) {
+      const hadToken = Boolean(
+        localStorage.getItem('auth_token') ||
+          localStorage.getItem('token') ||
+          localStorage.getItem('access_token')
+      );
+
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('token');
+      localStorage.removeItem('access_token');
+      useAuthStore.setState({ user: null, token: null, loading: false });
+
+      const currentPath = window.location.pathname;
+      const requestUrl = String(error.config?.url || '');
+      const isAdminContext =
+        currentPath.startsWith('/admin') || requestUrl.startsWith('/admin');
+
+      if ((isAdminContext || hadToken) && currentPath !== '/login') {
+        window.location.assign('/login');
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 // Chuẩn hóa đường dẫn ảnh: giữ nguyên link http(s):// ngoài, ghép API_ORIGIN với đường dẫn /storage/... hoặc /images/...
 export function resolveAssetUrl(path) {

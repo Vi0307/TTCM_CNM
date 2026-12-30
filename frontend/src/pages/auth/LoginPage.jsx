@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import useAuthStore from '../../stores/useAuthStore';
 import { authApi } from '../../api/auth';
 import AuthLayout from '../../components/common/AuthLayout';
@@ -11,6 +11,7 @@ const socialBtnStyle = { flex: 1, padding: '11px 14px', borderRadius: 8, border:
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const login = useAuthStore((s) => s.login);
 
@@ -32,8 +33,16 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      await login({ email, password, remember });
-      navigate('/');
+      const data = await login({ email, password, remember });
+      // Tài khoản admin vào thẳng trang quản trị (hoặc quay lại đường dẫn /admin/* trước đó).
+      if (data?.user?.role === 'admin') {
+        const from = location.state?.from;
+        const target =
+          typeof from === 'string' && from.startsWith('/admin') ? from : '/admin';
+        navigate(target, { replace: true });
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Đăng nhập thất bại.');
     } finally {

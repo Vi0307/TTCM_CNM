@@ -42,8 +42,7 @@ const EMPTY_BRAND_FORM = {
 function parseApiError(error, fallbackMessage) {
   if (!error?.response) {
     return {
-      message:
-        'Không thể kết nối tới máy chủ API. Hãy kiểm tra backend đang chạy và cấu hình CORS.',
+      message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
       fieldErrors: {},
     };
   }
@@ -59,15 +58,14 @@ function parseApiError(error, fallbackMessage) {
 
   if (status === 401) {
     return {
-      message:
-        'Chưa đăng nhập hoặc chưa bật ADMIN_AUTH_BYPASS=true ở backend/.env (chế độ local).',
+      message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
       fieldErrors,
     };
   }
 
   if (status === 403) {
     return {
-      message: 'Tài khoản hiện tại không có quyền quản trị (403).',
+      message: 'Bạn không có quyền thực hiện thao tác này.',
       fieldErrors,
     };
   }
