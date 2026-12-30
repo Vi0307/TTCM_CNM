@@ -761,6 +761,11 @@
   color: #ffffff;
 }
 
+.chatbot-panel-send:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .chatbot-panel-form {
   display: flex;
   gap: 0.5rem;

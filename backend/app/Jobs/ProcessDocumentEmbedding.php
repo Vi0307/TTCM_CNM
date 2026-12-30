@@ -26,9 +26,9 @@ class ProcessDocumentEmbedding implements ShouldQueue
         $geminiKey = $this->validKey(env('GEMINI_API_KEY'));
 
         if (!$openaiKey && !$geminiKey) {
-            Log::warning("No valid API Key found for document embedding (Document ID: {$this->document->id}). Marked as ready without embeddings.");
-            $this->document->update(['status' => 'ready']);
-            return;
+            Log::warning("No valid API Key found for document embedding (Document ID: {$this->document->id}).");
+            $this->document->update(['status' => 'failed', 'error_message' => 'Không có API key embedding hợp lệ.']);
+            throw new \RuntimeException('Không có API key embedding hợp lệ.');
         }
 
         try {
