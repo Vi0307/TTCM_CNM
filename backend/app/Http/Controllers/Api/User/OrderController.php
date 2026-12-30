@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\User;
 
 use App\Http\Controllers\Controller;
+use App\Services\OrderCancellationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -345,40 +346,16 @@ class OrderController extends Controller
             return response()->json(['message' => 'Không tìm thấy đơn hàng.'], 404);
         }
 
-        if ($order->status !== 'pending') {
-            return response()->json([
-                'message' => 'Chỉ có thể hủy đơn hàng đang ở trạng thái Chờ xác nhận.',
-            ], 422);
-        }
-
-        $now = now();
-        DB::transaction(function () use ($order, $now) {
-            DB::table('orders')
-                ->where('id', $order->id)
-                ->update([
-                    'status' => 'cancelled',
-                    'updated_at' => $now,
-                ]);
-
-            $items = DB::table('order_items')->where('order_id', $order->id)->get();
-            foreach ($items as $item) {
-                DB::table('product_variants')
-                    ->where('id', $item->product_variant_id)
-                    ->increment('stock', (int) $item->quantity);
-            }
-
-            DB::table('payments')
-                ->where('order_id', $order->id)
-                ->where('status', 'pending')
-                ->update([
-                    'status' => 'cancelled',
-                    'updated_at' => $now,
-                ]);
-        });
+        // Gọi service dùng chung để kiểm tra thanh toán Stripe, khóa dòng đơn và cộng lại tồn kho an toàn.
+        $result = app(OrderCancellationService::class)->cancel(
+            (int) $order->id,
+            ['pending'],
+            'Chỉ có thể hủy đơn hàng đang ở trạng thái Chờ xác nhận.'
+        );
 
         return response()->json([
-            'message' => 'Đã hủy đơn hàng thành công.',
-        ]);
+            'message' => $result['message'],
+        ], $result['status_code']);
     }
 
     /**
