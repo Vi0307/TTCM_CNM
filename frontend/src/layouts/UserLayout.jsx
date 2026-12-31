@@ -30,6 +30,10 @@ function UserLayout() {
   const accountMenuRef = useRef(null);
   const navRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
   const fetchCart = useCartStore((state) => state.fetchCart);
   const cartTotalCount = useCartStore((state) =>
     state.items.reduce((sum, item) => sum + item.quantity, 0)

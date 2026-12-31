@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
-import { fetchProductDetail } from '../../api/productApi.js';
+import { fetchProductDetail, getCachedProductDetail } from '../../api/productApi.js';
 import {
   AccessorySvg,
   BikeSvg,
@@ -66,38 +66,38 @@ function toSlug(text) {
     .replace(/^-+|-+$/g, '');
 }
 
-function findImageIndexForColor(images, colorName, colorIndex = -1) {
+const COLOR_FILE_ALIASES = {
+  bac: ['bac', 'xam', 'ghi'],
+  'xam-dam': ['xam-dam', 'xam', 'ghi'],
+  xam: ['xam', 'bac', 'ghi'],
+  'xanh-duong': ['xanh-duong', 'xanh'],
+  'xanh-nhat': ['xanh-nhat', 'xanh'],
+  'xanh-ngoc': ['xanh-ngoc', 'xanh'],
+  'xanh-reu': ['xanh-reu', 'xanh'],
+};
+
+function findImageIndexForColor(images, colorName) {
   if (!colorName || !Array.isArray(images) || images.length === 0) return -1;
   const colorSlug = toSlug(colorName);
   if (!colorSlug) return -1;
 
-  // 1. Ưu tiên khớp đúng cả cụm màu trong tên file (vd: -xanh-nhat, -trang, -den)
-  const exactIdx = images.findIndex((url) => {
-    const filename = (url.split('/').pop() || '').toLowerCase();
-    return filename.includes(`-${colorSlug}.`) || filename.includes(`-${colorSlug}-`);
-  });
-  if (exactIdx !== -1) return exactIdx;
+  const candidates = COLOR_FILE_ALIASES[colorSlug] || [
+    colorSlug,
+    colorSlug.split('-')[0],
+  ];
 
-  // 2. Khớp theo từ khóa đầu của màu (vd: "xám đậm" -> "-xam.", "xanh dương" -> "-xanh.")
-  const primaryToken = colorSlug.split('-')[0];
-  if (primaryToken) {
-    const tokenIdx = images.findIndex((url) => {
+  // 1. Ưu tiên khớp đúng token màu trong tên file (vd: -xanh-nhat., -trang., -den., -xam.)
+  for (const token of candidates) {
+    if (!token) continue;
+    const idx = images.findIndex((url) => {
       const filename = (url.split('/').pop() || '').toLowerCase();
-      return (
-        filename.includes(`-${primaryToken}.`) ||
-        filename.includes(`-${primaryToken}-`) ||
-        filename.includes(colorSlug)
-      );
+      return filename.includes(`-${token}.`) || filename.includes(`-${token}-`);
     });
-    if (tokenIdx !== -1) return tokenIdx;
+    if (idx !== -1) return idx;
   }
 
-  // 3. Nếu tên file đánh số (-1, -2, -3...) không chứa tên màu, chọn theo thứ tự màu
-  if (colorIndex >= 0 && images.length > 1) {
-    return (colorIndex + 1) % images.length;
-  }
-
-  return -1;
+  // 2. Nếu không có ảnh riêng mang tên màu đó, giữ về ảnh đại diện đầu tiên (-ava) thay vì nhảy sang ảnh góc chụp khác
+  return 0;
 }
 
 function formatVnd(value) {
@@ -130,13 +130,8 @@ function ProductDetailPage() {
     const controller = new AbortController();
 
     async function loadDetail() {
-      try {
-        setIsLoading(true);
-        setError('');
-        setCartNotice({ type: '', text: '' });
-        const data = await fetchProductDetail(slug, controller.signal);
+      const applyDetail = (data) => {
         setDetail(data);
-        window.scrollTo(0, 0);
         setActiveImageIndex(0);
         setQuantity(1);
 
@@ -146,15 +141,25 @@ function ProductDetailPage() {
         const initColor = firstAvailable?.color || '';
         setSelectedColor(initColor);
         setSelectedSize(firstAvailable?.size || '');
-        const initColors = Array.from(
-          new Set(variants.map((v) => v.color).filter(Boolean))
-        );
-        const initImgIdx = findImageIndexForColor(
-          imgs,
-          initColor,
-          initColors.indexOf(initColor)
-        );
+        const initImgIdx = findImageIndexForColor(imgs, initColor);
         setActiveImageIndex(initImgIdx !== -1 ? initImgIdx : 0);
+      };
+
+      const cached = getCachedProductDetail(slug);
+      if (cached) {
+        setError('');
+        setCartNotice({ type: '', text: '' });
+        applyDetail(cached);
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        setIsLoading(true);
+        setError('');
+        setCartNotice({ type: '', text: '' });
+        const data = await fetchProductDetail(slug, controller.signal);
+        applyDetail(data);
       } catch (err) {
         if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
           setError('Không tìm thấy sản phẩm hoặc lỗi kết nối máy chủ.');
@@ -202,8 +207,7 @@ function ProductDetailPage() {
     if (preferred) {
       setSelectedSize(preferred.size);
     }
-    const colorIdx = uniqueColors.indexOf(color);
-    const matchedImageIdx = findImageIndexForColor(images, color, colorIdx);
+    const matchedImageIdx = findImageIndexForColor(images, color);
     if (matchedImageIdx !== -1) {
       setActiveImageIndex(matchedImageIdx);
     }
@@ -242,8 +246,25 @@ function ProductDetailPage() {
   if (isLoading && !detail) {
     return (
       <section className="product-detail-page">
-        <div className="shop-container detail-state-box">
-          Đang tải thông tin sản phẩm...
+        <div className="shop-container">
+          <div className="detail-skeleton-breadcrumb" />
+          <div className="detail-hero-grid">
+            <div>
+              <div className="detail-gallery-main detail-skeleton-box" />
+              <div className="detail-thumbs">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="detail-thumb-btn detail-skeleton-box" />
+                ))}
+              </div>
+            </div>
+            <div className="detail-skeleton-info">
+              <div className="detail-skeleton-line detail-skeleton-line--sm" />
+              <div className="detail-skeleton-line detail-skeleton-line--xl" />
+              <div className="detail-skeleton-line detail-skeleton-line--md" />
+              <div className="detail-skeleton-line detail-skeleton-line--block" />
+              <div className="detail-skeleton-line detail-skeleton-line--btn" />
+            </div>
+          </div>
         </div>
       </section>
     );

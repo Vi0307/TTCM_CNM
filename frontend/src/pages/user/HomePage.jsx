@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
-import { fetchHomeData } from '../../api/homeApi.js';
+import { fetchHomeData, getCachedHomeData } from '../../api/homeApi.js';
 import {
   AccessorySvg,
   BikeSvg,
@@ -104,13 +104,22 @@ function StarRating({ rating }) {
 }
 
 function HomePage() {
+  const initialCache = getCachedHomeData();
   const [activeBannerId, setActiveBannerId] = useState('mtb');
   const [isBannerPaused, setIsBannerPaused] = useState(false);
-  const [featuredBikes, setFeaturedBikes] = useState([]);
-  const [accessories, setAccessories] = useState([]);
-  const [reviews, setReviews] = useState(FALLBACK_REVIEWS);
-  const [activeReviewId, setActiveReviewId] = useState(FALLBACK_REVIEWS[0].id);
-  const [isLoading, setIsLoading] = useState(true);
+  const [featuredBikes, setFeaturedBikes] = useState(
+    initialCache?.featured_bikes || []
+  );
+  const [accessories, setAccessories] = useState(
+    initialCache?.accessories || []
+  );
+  const [reviews, setReviews] = useState(
+    initialCache?.reviews?.length ? initialCache.reviews : FALLBACK_REVIEWS
+  );
+  const [activeReviewId, setActiveReviewId] = useState(
+    (initialCache?.reviews?.length ? initialCache.reviews : FALLBACK_REVIEWS)[0].id
+  );
+  const [isLoading, setIsLoading] = useState(!initialCache);
   const [apiError, setApiError] = useState('');
   const [addedHomeId, setAddedHomeId] = useState(null);
   const addItem = useCartStore((state) => state.addItem);
@@ -120,7 +129,9 @@ function HomePage() {
 
     async function loadHome() {
       try {
-        setIsLoading(true);
+        if (!getCachedHomeData()) {
+          setIsLoading(true);
+        }
         setApiError('');
         const data = await fetchHomeData(controller.signal);
         setFeaturedBikes(data.featured_bikes || []);
