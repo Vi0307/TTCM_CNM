@@ -13,16 +13,19 @@ final class VariantSize
         return match ($category->slug) {
             'xe-dap-dia-hinh' => [
                 'numeric' => true, 'pattern' => '1[3-9]|2[0-2]',
+                'choices' => array_map('strval', range(13, 22)),
                 'hint' => 'Cỡ khung tính bằng inch. Ví dụ: 16, 17',
                 'message' => 'Xe địa hình dùng size số nguyên từ 13 đến 22, ví dụ 16 hoặc 17.',
             ],
             'xe-dap-duong-pho' => [
                 'numeric' => true, 'pattern' => '[45][0-9]|6[0-2]',
+                'choices' => array_map('strval', range(40, 62)),
                 'hint' => 'Cỡ khung tính bằng cm. Ví dụ: 45, 47, 48',
                 'message' => 'Xe đường phố dùng size số nguyên từ 40 đến 62, ví dụ 45 hoặc 47.',
             ],
             'xe-dap-dua' => [
                 'pattern' => '[45][0-9]|6[0-2]|XXS|3XS',
+                'choices' => ['3XS', 'XXS', ...array_map('strval', range(40, 62))],
                 'hint' => 'Cỡ khung (cm) hoặc cỡ chữ. Ví dụ: 49, 51, XXS',
                 'message' => 'Xe đua dùng size số nguyên từ 40 đến 62 hoặc XXS, 3XS.',
             ],

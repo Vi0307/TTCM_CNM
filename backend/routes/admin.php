@@ -34,6 +34,7 @@ Route::middleware($adminMiddleware)->group(function () {
 
     // Quản lý sản phẩm (xe đạp & phụ kiện) và biến thể size/màu/tồn kho
     Route::get('/products', [ProductController::class, 'index']);
+    Route::get('/products/colors', [ProductController::class, 'colors']);
     Route::post('/products', [ProductController::class, 'store']);
     Route::get('/products/{product}', [ProductController::class, 'show']);
     Route::put('/products/{product}', [ProductController::class, 'update']);

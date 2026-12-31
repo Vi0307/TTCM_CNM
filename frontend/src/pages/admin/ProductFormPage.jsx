@@ -16,7 +16,9 @@ import {
   updateAdminProduct,
   uploadAdminProductImage,
 } from '../../api/adminProductApi.js';
-import { resolveAssetUrl } from '../../api/axiosClient.js';
+import axiosClient, { resolveAssetUrl } from '../../api/axiosClient.js';
+import QuickVariants from './QuickVariants.jsx';
+import { cleanLabel, heightErrors, labelKey, pairKey, sizeFits } from './variantRules.js';
 import AdminIconButton from '../../components/admin/AdminIconButton.jsx';
 import AdminToast from '../../components/admin/AdminToast.jsx';
 import ConfirmDeleteModal from '../../components/admin/ConfirmDeleteModal.jsx';
@@ -89,13 +91,6 @@ function createEmptyVariant() {
     max_height: '',
     is_active: true,
   };
-}
-
-function sizeFits(rule, value) {
-  const size = value.trim();
-  if (!rule) return true;
-  if (rule.options) return rule.options.includes(size);
-  return new RegExp(`^(?:${rule.pattern})$`).test(size);
 }
 
 function parseApiError(error, fallbackMessage) {
@@ -188,6 +183,7 @@ function ProductFormPage() {
     is_featured: false,
   });
   const [variants, setVariants] = useState([createEmptyVariant()]);
+  const [colors, setColors] = useState([]);
   const [showSizeErrors, setShowSizeErrors] = useState(false);
   const [specs, setSpecs] = useState([]);
 
@@ -251,14 +247,15 @@ function ProductFormPage() {
     setVersionConflict(false);
     setShowSizeErrors(false);
 
-    const requests = [getAdminCategories(), getAdminBrands()];
+    const requests = [getAdminCategories(), getAdminBrands(), axiosClient.get('/admin/products/colors')];
     if (isEdit) {
       requests.push(getAdminProduct(id));
     }
 
     Promise.all(requests)
-      .then(([catList, brandList, product]) => {
+      .then(([catList, brandList, palette, product]) => {
         if (!active) return;
+        setColors(palette.data.data);
         setCategories(catList);
         setBrands(brandList);
 
@@ -724,14 +721,26 @@ function ProductFormPage() {
 
   // ---------- Xử lý Phân loại (variants) & Thông số kỹ thuật (specs) ----------
 
-  const handleUpdateVariant = (uid, field, value) => {
-    if (field === 'size') {
-      const index = variants.findIndex((row) => row.uid === uid);
-      setFieldErrors((prev) => ({ ...prev, [`variants.${index}.size`]: '' }));
-    }
+  const handleUpdateVariant = (uid, field, value, customColor) => {
+    const index = variants.findIndex((row) => row.uid === uid);
+    setFieldErrors((prev) => ({
+      ...prev, variants: '', [`variants.${index}`]: '', [`variants.${index}.${field}`]: '',
+    }));
     setVariants((prev) =>
-      prev.map((item) => (item.uid === uid ? { ...item, [field]: value } : item))
+      prev.map((item) => (item.uid === uid
+        ? { ...item, [field]: value, customColor: customColor ?? item.customColor }
+        : item))
     );
+  };
+
+  const addQuickVariants = (rows) => {
+    const first = variants[0];
+    const empty = variants.length === 1 && !first.id && !first.size && !first.color &&
+      first.stock === '0' && !first.min_height && !first.max_height && first.is_active;
+    setVariants([...(empty ? [] : variants), ...rows.map((row) => ({ ...createEmptyVariant(), ...row }))]);
+    if (empty) setFieldErrors((prev) => Object.fromEntries(
+      Object.entries(prev).filter(([key]) => !key.startsWith('variants'))
+    ));
   };
 
   const handleRemoveVariant = (uid) => {
@@ -800,6 +809,7 @@ function ProductFormPage() {
 
     const seenIds = new Set();
     const seenPairs = new Set();
+    const firstBySize = new Map();
     variants.forEach((v, index) => {
       if (sizeErrors[index]) errors[`variants.${index}.size`] = sizeErrors[index];
       if (v.id != null) {
@@ -817,21 +827,19 @@ function ProductFormPage() {
         errors[`variants.${index}.stock`] = 'Tồn kho phải là số nguyên >= 0.';
       }
 
+      if (!isAccessory && !cleanLabel(v.color)) {
+        errors[`variants.${index}.color`] = 'Vui lòng chọn hoặc nhập màu xe.';
+      }
       if (!isAccessory) {
-        const minH = v.min_height !== '' ? Number(v.min_height) : null;
-        const maxH = v.max_height !== '' ? Number(v.max_height) : null;
-        if (minH !== null && (Number.isNaN(minH) || minH < 0)) {
-          errors[`variants.${index}.min_height`] = 'Chiều cao không hợp lệ.';
+        const size = labelKey(v.size);
+        const issues = heightErrors(v, firstBySize.get(size));
+        for (const [field, message] of Object.entries(issues)) {
+          errors[`variants.${index}.${field}`] = message;
         }
-        if (maxH !== null && (Number.isNaN(maxH) || maxH < 0)) {
-          errors[`variants.${index}.max_height`] = 'Chiều cao không hợp lệ.';
-        }
-        if (minH !== null && maxH !== null && maxH < minH) {
-          errors[`variants.${index}.max_height`] = 'Phải >= Cao từ.';
-        }
+        if (!firstBySize.has(size)) firstBySize.set(size, v);
       }
 
-      const key = `${(v.size || '').trim()}\0${(v.color || '').trim()}`;
+      const key = pairKey(v);
       if (seenPairs.has(key)) {
         errors[`variants.${index}`] = 'Bị trùng cặp size và màu với dòng phía trên.';
       }
@@ -888,8 +896,8 @@ function ProductFormPage() {
       is_featured: Boolean(info.is_featured),
       variants: variants.map((v) => ({
         ...(v.id ? { id: v.id } : {}),
-        size: (v.size || '').trim(),
-        color: (v.color || '').trim(),
+        size: cleanLabel(v.size),
+        color: cleanLabel(v.color),
         stock: Number(v.stock),
         min_height:
           !isAccessory && v.min_height !== '' ? Number(v.min_height) : null,
@@ -1140,7 +1148,7 @@ function ProductFormPage() {
                   onChange={(event) => {
                     setShowSizeErrors(true);
                     setFieldErrors((prev) => Object.fromEntries(
-                      Object.entries(prev).filter(([key]) => key !== 'category_id' && !key.endsWith('.size'))
+                      Object.entries(prev).filter(([key]) => key !== 'category_id' && !key.startsWith('variants'))
                     ));
                     setInfo((prev) => ({
                       ...prev,
@@ -1498,6 +1506,10 @@ function ProductFormPage() {
             </button>
           </div>
 
+          {sizeRule && (
+            <QuickVariants key={info.category_id} rule={sizeRule} colors={colors} variants={variants}
+              isAccessory={isAccessory} disabled={isSaving} onAdd={addQuickVariants} />
+          )}
           {fieldErrors.variants && (
             <p className="admin-field__error" style={{ marginBottom: 12 }}>
               {fieldErrors.variants}
@@ -1519,6 +1531,8 @@ function ProductFormPage() {
               </thead>
               <tbody>
                 {variants.map((variant, index) => {
+                  const custom = variant.customColor || (variant.color && !colors.includes(variant.color));
+                  const colorError = fieldErrors[`variants.${index}.color`];
                   const rowError = fieldErrors[`variants.${index}.id`] || fieldErrors[`variants.${index}`];
                   const sizeError = fieldErrors[`variants.${index}.size`] ||
                     ((showSizeErrors || variant.size || variant.id) && sizeErrors[index]);
@@ -1564,21 +1578,23 @@ function ProductFormPage() {
                           <p className="admin-field__error">{rowError}</p>
                         )}
                       </td>
-                      <td>
-                        <input
-                          type="text"
-                          className="admin-field__input product-cell-input"
-                          value={variant.color}
-                          onChange={(event) =>
-                            handleUpdateVariant(
-                              variant.uid,
-                              'color',
-                              event.target.value
-                            )
-                          }
-                          placeholder={isAccessory ? 'Không bắt buộc' : 'Đen, Trắng...'}
-                          disabled={isSaving}
-                        />
+                      <td className="product-color-cell">
+                        <select className="admin-field__select product-cell-input" disabled={isSaving}
+                          aria-label={`Màu phân loại ${index + 1}`} aria-invalid={Boolean(colorError)}
+                          value={custom ? 'other' : variant.color ? 'color:' + variant.color : ''}
+                          onChange={({ target }) => handleUpdateVariant(variant.uid, 'color',
+                            target.value.slice(6), target.value === 'other')}>
+                          <option value="">{isAccessory ? 'Không bắt buộc' : 'Chọn màu'}</option>
+                          {colors.map((color) => <option key={color} value={'color:' + color}>{color}</option>)}
+                          <option value="other">Màu khác</option>
+                        </select>
+                        {custom && (
+                          <input className="admin-field__input product-cell-input" maxLength={50}
+                            aria-label={`Màu khác phân loại ${index + 1}`} placeholder="Nhập màu khác"
+                            value={variant.color} disabled={isSaving}
+                            onChange={(e) => handleUpdateVariant(variant.uid, 'color', e.target.value, true)} />
+                        )}
+                        {colorError && <p className="admin-field__error">{colorError}</p>}
                       </td>
                       <td>
                         <input
@@ -1610,8 +1626,10 @@ function ProductFormPage() {
                         <td>
                           <input
                             type="number"
-                            min="0"
-                            max="300"
+                            min="100"
+                            max="230"
+                            aria-label={`Cao từ phân loại ${index + 1}`}
+                            aria-invalid={Boolean(fieldErrors[`variants.${index}.min_height`])}
                             className="admin-field__input product-cell-input product-cell-input--num"
                             value={variant.min_height}
                             onChange={(event) =>
@@ -1624,14 +1642,18 @@ function ProductFormPage() {
                             placeholder="155"
                             disabled={isSaving}
                           />
+                          {fieldErrors[`variants.${index}.min_height`] && (
+                            <p className="admin-field__error">{fieldErrors[`variants.${index}.min_height`]}</p>
+                          )}
                         </td>
                       )}
                       {!isAccessory && (
                         <td>
                           <input
                             type="number"
-                            min="0"
-                            max="300"
+                            min="100"
+                            max="230"
+                            aria-label={`Cao đến phân loại ${index + 1}`}
                             className={`admin-field__input product-cell-input product-cell-input--num ${
                               fieldErrors[`variants.${index}.max_height`]
                                 ? 'admin-field__input--error'
