@@ -55,6 +55,60 @@ class AdminReportTest extends TestCase
         $this->getJson($this->url)->assertOk()->assertJsonPath('summary.amount', 0);
     }
 
+    public function test_bo_loc_sai_tra_loi_tieng_viet_ke_ca_khi_xuat_csv(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach ([
+            ['tab=abc', 'tab', 'Loại báo cáo không hợp lệ.'],
+            ['tab=payments&status=completed', 'status', 'Trạng thái không hợp lệ.'],
+            ['method=abc', 'method', 'Phương thức thanh toán không hợp lệ.'],
+            ['tab=stock&type=abc', 'type', 'Loại sản phẩm không hợp lệ.'],
+            ['tab=stock&brand_id=-1', 'brand_id', 'Hãng không hợp lệ.'],
+            ['tab=stock&category_id=abc', 'category_id', 'Danh mục không hợp lệ.'],
+            ['format=xls', 'format', 'Định dạng xuất không hợp lệ.'],
+            ['page=abc', 'page', 'Số trang phải là số nguyên từ 1 đến 1000000.'],
+            ['page=0', 'page', 'Số trang phải là số nguyên từ 1 đến 1000000.'],
+            ['page=1000001', 'page', 'Số trang phải là số nguyên từ 1 đến 1000000.'],
+            ['search[]=abc', 'search', 'Từ khóa phải là chuỗi ký tự.'],
+            ['search='.str_repeat('a', 101), 'search', 'Từ khóa không được quá 100 ký tự.'],
+        ] as [$query, $field, $message]) {
+            $this->getJson($this->url.'&'.$query)->assertUnprocessable()
+                ->assertJsonPath("errors.$field.0", $message);
+        }
+
+        $this->getJson('/api/admin/reports?from=2026-02-30&to=abc&format=csv')
+            ->assertUnprocessable()->assertJsonPath('message', 'Ngày bắt đầu không hợp lệ.')
+            ->assertJsonPath('errors.to.0', 'Ngày kết thúc không hợp lệ.');
+    }
+
+    public function test_bon_file_csv_tach_dung_cot_va_giu_tieng_viet_trong_excel(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $name = 'TEST-Nguyễn, "Thảo"; Đà Nẵng';
+        $id = $this->order('cod', 'completed', 123000);
+        DB::table('orders')->where('id', $id)->update(['receiver_name' => $name]);
+        $this->payment($id, 'paid', '2026-12-30 01:30:00');
+        DB::table('categories')->insert(['name' => 'TEST-Xe', 'slug' => 'test-xe', 'type' => 'bicycle']);
+        DB::table('brands')->insert(['name' => 'TEST-Hãng', 'slug' => 'test-hang']);
+        DB::table('products')->insert(['name' => $name, 'slug' => 'test-xe', 'category_id' => 1,
+            'brand_id' => 1, 'price' => 123000]);
+        DB::table('product_variants')->insert(['product_id' => 1, 'size' => '16', 'color' => ' =1+1', 'stock' => 2]);
+
+        foreach (['revenue' => 6, 'orders' => 6, 'payments' => 8, 'stock' => 9] as $tab => $columns) {
+            $csv = $this->get("/api/admin/reports?tab=$tab&from=2026-12-29&to=2026-12-30&format=csv")
+                ->assertOk()->streamedContent();
+            $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
+            [$header, $line] = explode("\n", substr($csv, 3));
+            $this->assertCount($columns, str_getcsv($header, ';', '"', ''), $tab);
+            $values = str_getcsv($line, ';', '"', '');
+            $this->assertCount($columns, $values, $tab);
+            $this->assertSame($name, $values[$tab === 'payments' ? 2 : 1]);
+            if ($tab === 'stock') {
+                $this->assertSame("' =1+1", $values[6]);
+            }
+        }
+    }
+
     public function test_tien_thu_theo_gio_viet_nam_khong_trung_don_va_loc_giao_dich(): void
     {
         $this->actingAs($this->admin, 'sanctum');
