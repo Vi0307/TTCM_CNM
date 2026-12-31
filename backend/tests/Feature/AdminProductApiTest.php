@@ -341,6 +341,83 @@ class AdminProductApiTest extends TestCase
         $this->assertDatabaseHas('product_variants', ['id' => $row['id'], 'size' => '17', 'stock' => 10]);
     }
 
+    public static function invalidAmounts(): array
+    {
+        return [
+            'thiếu giá' => ['price', null],
+            'giá bằng 0' => ['price', 0],
+            'giá âm' => ['price', -1],
+            'giá sai kiểu' => ['price', true],
+            'giá vượt giới hạn' => ['price', '10000000000000'],
+            'giá lẻ quá hai chữ số' => ['price', '12000.001'],
+            'giá dạng số mũ' => ['price', '1e5'],
+            'giá giảm bằng 0' => ['sale_price', '0.00'],
+            'giá giảm âm' => ['sale_price', -10],
+            'giá giảm quá lớn' => ['sale_price', '10000000000000'],
+            'giá giảm lẻ quá hai chữ số' => ['sale_price', 0.009],
+            'giá giảm bằng giá gốc' => ['sale_price', 10000],
+            'giá giảm cao hơn giá gốc' => ['sale_price', 10001],
+            'tồn kho trống' => ['stock', null],
+            'tồn kho âm' => ['stock', -1],
+            'tồn kho lẻ' => ['stock', 1.5],
+            'tồn kho sai kiểu' => ['stock', true],
+            'tồn kho vượt giới hạn' => ['stock', 2147483648],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidAmounts')]
+    public function test_invalid_amounts_are_blocked_on_create_and_update(string $field, mixed $value): void
+    {
+        $product = $this->createVersionedProduct();
+        $body = [
+            'category_id' => $this->bikeCategory->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Giá và kho', 'price' => 10000, 'variants' => $product['variants'],
+        ];
+        if ($field === 'stock') {
+            $body['variants'][0]['stock'] = $value;
+            $field = 'variants.0.stock';
+        } else {
+            $body[$field] = $value;
+        }
+        $this->putJson('/api/admin/products/'.$product['id'], ['version' => $product['version']] + $body)
+            ->assertUnprocessable()->assertJsonValidationErrors($field);
+        unset($body['variants'][0]['id']);
+        $this->postJson('/api/admin/products', $body)->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->assertDatabaseCount('products', 1);
+        $this->assertDatabaseHas('product_variants', ['id' => $product['variants'][0]['id'], 'stock' => 10]);
+    }
+
+    public function test_amount_limits_and_partial_price_updates(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $row = $product['variants'][0];
+        $row['stock'] = 2147483647;
+        $saved = $this->putJson($url, [
+            'version' => $product['version'], 'price' => '9999999999999.99',
+            'sale_price' => '9999999999999.98', 'variants' => [$row],
+        ])->assertOk()->assertJsonPath('data.variants.0.stock', 2147483647)
+            ->assertJsonPath('data.price', 9999999999999.99)
+            ->assertJsonPath('data.sale_price', 9999999999999.98)->json('data');
+
+        $this->putJson($url, ['version' => $saved['version'], 'price' => 100])
+            ->assertUnprocessable()->assertJsonValidationErrors('sale_price');
+        $row['stock'] = 0;
+        $this->putJson($url, [
+            'version' => $saved['version'], 'price' => '0.01', 'sale_price' => null, 'variants' => [$row],
+        ])->assertOk()->assertJsonPath('data.price', 0.01)->assertJsonPath('data.sale_price', null)
+            ->assertJsonPath('data.variants.0.stock', 0);
+    }
+
+    public function test_json_numbers_at_the_price_limit_keep_both_decimal_digits(): void
+    {
+        $product = $this->createVersionedProduct();
+        $this->putJson('/api/admin/products/'.$product['id'], [
+            'version' => $product['version'], 'price' => 9999999999999.99, 'sale_price' => 9999999999999.98,
+        ])->assertOk()->assertJsonPath('data.price', 9999999999999.99)
+            ->assertJsonPath('data.sale_price', 9999999999999.98);
+    }
+
     public static function invalidBikeRows(): array
     {
         return [

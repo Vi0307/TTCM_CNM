@@ -93,6 +93,13 @@ function createEmptyVariant() {
   };
 }
 
+function priceError(value, label) {
+  if (!/^-?\d{1,13}([.,]\d{1,2})?$/.test(value)) {
+    return label + ' tối đa 13 chữ số phần nguyên và 2 chữ số thập phân. Không dùng dấu phân cách hàng nghìn.';
+  }
+  return Number(value.replace(',', '.')) > 0 ? '' : label + ' phải lớn hơn 0.';
+}
+
 function parseApiError(error, fallbackMessage) {
   if (!error?.response) {
     return {
@@ -789,16 +796,14 @@ function ProductFormPage() {
       errors.brand_id = 'Vui lòng chọn hãng.';
     }
 
-    const priceNum = Number(info.price);
-    if (info.price === '' || Number.isNaN(priceNum) || priceNum < 0) {
-      errors.price = 'Vui lòng nhập giá gốc hợp lệ (không âm).';
-    }
+    const priceIssue = info.price ? priceError(info.price, 'Giá gốc') : 'Vui lòng nhập giá gốc.';
+    if (priceIssue) errors.price = priceIssue;
 
     if (info.sale_price !== '') {
-      const saleNum = Number(info.sale_price);
-      if (Number.isNaN(saleNum) || saleNum < 0) {
-        errors.sale_price = 'Giá giảm không được âm.';
-      } else if (!Number.isNaN(priceNum) && saleNum >= priceNum) {
+      const saleIssue = priceError(info.sale_price, 'Giá giảm');
+      if (saleIssue) {
+        errors.sale_price = saleIssue;
+      } else if (!priceIssue && Number(info.sale_price.replace(',', '.')) >= Number(info.price.replace(',', '.'))) {
         errors.sale_price = 'Giá giảm phải nhỏ hơn giá gốc.';
       }
     }
@@ -818,13 +823,8 @@ function ProductFormPage() {
         }
         seenIds.add(String(v.id));
       }
-      const stockNum = Number(v.stock);
-      if (
-        v.stock === '' ||
-        !Number.isInteger(stockNum) ||
-        stockNum < 0
-      ) {
-        errors[`variants.${index}.stock`] = 'Tồn kho phải là số nguyên >= 0.';
+      if (!/^\d+$/.test(v.stock) || Number(v.stock) > 2147483647) {
+        errors[`variants.${index}.stock`] = 'Nhập số nguyên từ 0 đến 2.147.483.647.';
       }
 
       if (!isAccessory && !cleanLabel(v.color)) {
@@ -888,8 +888,8 @@ function ProductFormPage() {
       name: info.name.trim(),
       slug: info.slug.trim() || null,
       description: info.description.trim() || null,
-      price: Number(info.price),
-      sale_price: info.sale_price !== '' ? Number(info.sale_price) : null,
+      price: info.price.replace(',', '.'),
+      sale_price: info.sale_price !== '' ? info.sale_price.replace(',', '.') : null,
       terrain: isAccessory ? null : info.terrain.trim() || null,
       specifications: buildSpecificationsPayload(),
       is_active: Boolean(info.is_active),
@@ -1210,9 +1210,8 @@ function ProductFormPage() {
                 </label>
                 <input
                   id="prod-price"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="decimal"
                   className={`admin-field__input ${
                     fieldErrors.price ? 'admin-field__input--error' : ''
                   }`}
@@ -1235,9 +1234,8 @@ function ProductFormPage() {
                 </label>
                 <input
                   id="prod-sale-price"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="decimal"
                   className={`admin-field__input ${
                     fieldErrors.sale_price ? 'admin-field__input--error' : ''
                   }`}
@@ -1600,6 +1598,8 @@ function ProductFormPage() {
                         <input
                           type="number"
                           min="0"
+                          max="2147483647"
+                          aria-label={`Tồn kho phân loại ${index + 1}`}
                           step="1"
                           className={`admin-field__input product-cell-input product-cell-input--num ${
                             fieldErrors[`variants.${index}.stock`]

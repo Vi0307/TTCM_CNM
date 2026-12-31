@@ -16,6 +16,10 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
+    // PostgreSQL lưu giá bằng decimal(15, 2), tồn kho bằng integer có dấu.
+    private const PRICE_RULES = ['bail', 'numeric', 'regex:/^-?\d{1,13}(?:\.\d{1,2})?$/D', 'min:0.01'];
+    private const STOCK_RULES = ['bail', 'required', 'numeric', 'integer', 'min:0', 'max:2147483647'];
+
     public function colors(): JsonResponse
     {
         $colors = ProductVariant::whereHas('product')->orderBy('id')->pluck('color')
@@ -123,14 +127,15 @@ class ProductController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->preservePricePrecision($request);
         $validated = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'brand_id' => ['required', 'integer', 'exists:brands,id'],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'price' => ['required', ...self::PRICE_RULES],
+            'sale_price' => ['nullable', ...self::PRICE_RULES],
             'specifications' => ['nullable', 'array'],
             'terrain' => ['nullable', 'string', 'max:100'],
             'is_featured' => ['sometimes', 'boolean'],
@@ -138,7 +143,7 @@ class ProductController extends Controller
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.size' => ['nullable', 'string', 'max:50'],
             'variants.*.color' => ['nullable', 'string', 'max:50'],
-            'variants.*.stock' => ['required', 'integer', 'min:0'],
+            'variants.*.stock' => self::STOCK_RULES,
             'variants.*.min_height' => ['nullable', 'integer'],
             'variants.*.max_height' => ['nullable', 'integer'],
             'variants.*.is_active' => ['sometimes', 'boolean'],
@@ -193,6 +198,7 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product): JsonResponse
     {
+        $this->preservePricePrecision($request);
         $validated = $request->validate([
             'version' => ['required', 'string', 'size:64'],
             'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
@@ -200,8 +206,8 @@ class ProductController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'price' => ['sometimes', 'required', ...self::PRICE_RULES],
+            'sale_price' => ['nullable', ...self::PRICE_RULES],
             'specifications' => ['nullable', 'array'],
             'terrain' => ['nullable', 'string', 'max:100'],
             'is_featured' => ['sometimes', 'boolean'],
@@ -210,7 +216,7 @@ class ProductController extends Controller
             'variants.*.id' => ['nullable', 'integer', 'min:1', 'distinct'],
             'variants.*.size' => ['nullable', 'string', 'max:50'],
             'variants.*.color' => ['nullable', 'string', 'max:50'],
-            'variants.*.stock' => ['required', 'integer', 'min:0'],
+            'variants.*.stock' => self::STOCK_RULES,
             'variants.*.min_height' => ['nullable', 'integer'],
             'variants.*.max_height' => ['nullable', 'integer'],
             'variants.*.is_active' => ['sometimes', 'boolean'],
@@ -533,6 +539,17 @@ class ProductController extends Controller
         return $normalized;
     }
 
+    private function preservePricePrecision(Request $request): void
+    {
+        // Ép float sang chuỗi mặc định có thể làm tròn 9999999999999.99 thành 10000000000000.
+        foreach (['price', 'sale_price'] as $field) {
+            $value = $request->input($field);
+            if (is_float($value) && is_finite($value)) {
+                $request->merge([$field => json_encode($value)]);
+            }
+        }
+    }
+
     private function validatePriceAndSalePrice(float $price, mixed $salePrice): void
     {
         if ($salePrice !== null && $salePrice !== '' && (float) $salePrice >= $price) {
@@ -609,9 +626,11 @@ class ProductController extends Controller
             'name.required' => 'Vui lòng nhập tên sản phẩm.',
             'price.required' => 'Vui lòng nhập giá gốc.',
             'price.numeric' => 'Giá gốc phải là số.',
-            'price.min' => 'Giá gốc không được âm.',
+            'price.regex' => 'Giá gốc tối đa 13 chữ số phần nguyên và 2 chữ số thập phân.',
+            'price.min' => 'Giá gốc phải lớn hơn 0.',
             'sale_price.numeric' => 'Giá giảm phải là số.',
-            'sale_price.min' => 'Giá giảm không được âm.',
+            'sale_price.regex' => 'Giá giảm tối đa 13 chữ số phần nguyên và 2 chữ số thập phân.',
+            'sale_price.min' => 'Giá giảm phải lớn hơn 0 hoặc để trống.',
             'variants.required' => 'Sản phẩm phải có ít nhất 1 biến thể (phụ kiện không size thì để size và màu trống).',
             'variants.min' => 'Sản phẩm phải có ít nhất 1 biến thể.',
             'variants.*.size.string' => 'Size phải là chuỗi ký tự.',
@@ -621,8 +640,10 @@ class ProductController extends Controller
             'variants.*.min_height.integer' => 'Chiều cao từ phải là số nguyên từ 100 đến 230 cm.',
             'variants.*.max_height.integer' => 'Chiều cao đến phải là số nguyên từ 100 đến 230 cm.',
             'variants.*.stock.required' => 'Vui lòng nhập số lượng tồn kho.',
+            'variants.*.stock.numeric' => 'Tồn kho phải là số nguyên.',
             'variants.*.stock.integer' => 'Tồn kho phải là số nguyên.',
             'variants.*.stock.min' => 'Tồn kho không được âm.',
+            'variants.*.stock.max' => 'Tồn kho mỗi phân loại tối đa 2.147.483.647.',
         ];
     }
 }
