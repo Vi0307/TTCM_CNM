@@ -101,7 +101,7 @@ class AdminCategoryBrandApiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.slug', 'mu-bao-hiem');
 
-        // Sửa tên và ẩn danh mục -> slug tự cập nhật theo tên mới
+        // Đổi tên và ẩn danh mục vẫn giữ đường dẫn ban đầu.
         $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/categories/{$categoryId}", [
                 'name' => 'Mũ bảo hiểm thể thao',
@@ -109,7 +109,8 @@ class AdminCategoryBrandApiTest extends TestCase
                 'is_active' => false,
             ])
             ->assertOk()
-            ->assertJsonPath('data.slug', 'mu-bao-hiem-the-thao')
+            ->assertJsonPath('data.name', 'Mũ bảo hiểm thể thao')
+            ->assertJsonPath('data.slug', 'mu-bao-hiem')
             ->assertJsonPath('data.is_active', false);
 
         // Xóa khi chưa có sản phẩm
@@ -118,6 +119,25 @@ class AdminCategoryBrandApiTest extends TestCase
             ->assertOk();
 
         $this->assertDatabaseMissing('categories', ['id' => $categoryId]);
+    }
+
+    public function test_empty_category_can_change_type_without_losing_custom_slug(): void
+    {
+        $category = Category::create([
+            'name' => 'TEST-Xe',
+            'slug' => 'test-custom',
+            'type' => 'bicycle',
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/admin/categories/{$category->id}", [
+                'name' => 'TEST-Phụ kiện',
+                'slug' => null,
+                'type' => 'accessory',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.type', 'accessory')
+            ->assertJsonPath('data.slug', 'test-custom');
     }
 
     public function test_category_rejects_duplicate_slug(): void
@@ -153,6 +173,40 @@ class AdminCategoryBrandApiTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['slug']);
+    }
+
+    public function test_category_with_products_can_be_renamed_but_not_retyped(): void
+    {
+        $category = Category::create([
+            'name' => 'TEST-Xe đạp',
+            'slug' => 'test-xe',
+            'type' => 'bicycle',
+        ]);
+        $brand = Brand::create(['name' => 'TEST-Hãng', 'slug' => 'test-hang']);
+        DB::table('products')->insert([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'TEST-Xe đang ẩn',
+            'slug' => 'test-xe-dang-an',
+            'price' => 100000,
+            'is_active' => false,
+        ]);
+
+        $url = "/api/admin/categories/{$category->id}";
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson($url, ['type' => 'accessory', 'name' => 'TEST-Không lưu'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('type');
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id, 'type' => 'bicycle', 'name' => 'TEST-Xe đạp',
+        ]);
+
+        $this->putJson($url, ['type' => 'bicycle', 'name' => 'TEST-Xe mới', 'is_active' => false])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'TEST-Xe mới')
+            ->assertJsonPath('data.slug', 'test-xe')
+            ->assertJsonPath('data.products_count', 1)
+            ->assertJsonPath('data.is_active', false);
     }
 
     public function test_cannot_delete_category_that_still_has_products(): void

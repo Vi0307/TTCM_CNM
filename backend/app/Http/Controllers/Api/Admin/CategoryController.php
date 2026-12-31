@@ -104,14 +104,10 @@ class CategoryController extends Controller
             ? trim($validated['name'])
             : $category->name;
 
-        // Chỉ tạo lại slug khi người dùng gửi slug mới hoặc có đổi tên; nếu chỉ ẩn/hiện thì giữ nguyên slug cũ.
-        if (filled($validated['slug'] ?? null)) {
-            $slug = Str::slug($validated['slug']);
-        } elseif (array_key_exists('name', $validated)) {
-            $slug = Str::slug($newName);
-        } else {
-            $slug = $category->slug;
-        }
+        // Quy tắc size dựa vào slug, nên đổi tên hoặc để trống slug vẫn giữ đường dẫn cũ.
+        $slug = filled($validated['slug'] ?? null)
+            ? Str::slug($validated['slug'])
+            : $category->slug;
 
         if ($slug === '') {
             return $this->slugErrorResponse('Tên hoặc slug không tạo được đường dẫn hợp lệ.');
@@ -123,6 +119,21 @@ class CategoryController extends Controller
 
         if ($slugExists) {
             return $this->slugErrorResponse('Đường dẫn (slug) đã tồn tại, vui lòng chọn tên hoặc slug khác.');
+        }
+
+        // Sản phẩm ngừng bán vẫn thuộc danh mục và có thể được mở bán lại.
+        $productsCount = DB::table('products')
+            ->where('category_id', $category->id)
+            ->whereNull('deleted_at')
+            ->count();
+
+        if ($productsCount > 0 && isset($validated['type']) && $validated['type'] !== $category->type) {
+            $message = 'Không thể đổi loại vì danh mục đang có sản phẩm.';
+
+            return response()->json([
+                'message' => $message,
+                'errors' => ['type' => [$message]],
+            ], 422);
         }
 
         $category->name = $newName;
@@ -138,10 +149,6 @@ class CategoryController extends Controller
 
         $category->save();
 
-        $productsCount = DB::table('products')
-            ->where('category_id', $category->id)
-            ->whereNull('deleted_at')
-            ->count();
         $category->setAttribute('products_count', $productsCount);
 
         return response()->json([

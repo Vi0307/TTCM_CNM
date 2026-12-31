@@ -281,6 +281,7 @@ function CategoriesBrandsPage() {
       name: category.name || '',
       slug: category.slug || '',
       type: category.type || 'bicycle',
+      typeLocked: Number(category.products_count) > 0,
       is_active: Boolean(category.is_active),
     };
     setCategoryForm(nextForm);
@@ -995,7 +996,9 @@ function CategoriesBrandsPage() {
                 disabled={isSaving}
               />
               <p className="admin-field__hint">
-                Để trống sẽ tự tạo đường dẫn không dấu từ tên danh mục.
+                {drawerState.editingId
+                  ? 'Đổi tên hoặc để trống ô này sẽ giữ đường dẫn cũ.'
+                  : 'Để trống sẽ tự tạo đường dẫn không dấu từ tên danh mục.'}
               </p>
               {fieldErrors.slug && (
                 <p className="admin-field__error">{fieldErrors.slug}</p>
@@ -1018,11 +1021,14 @@ function CategoriesBrandsPage() {
                     type: event.target.value,
                   }))
                 }
-                disabled={isSaving}
+                disabled={isSaving || categoryForm.typeLocked}
               >
                 <option value="bicycle">Xe đạp</option>
                 <option value="accessory">Phụ kiện</option>
               </select>
+              {categoryForm.typeLocked && (
+                <p className="admin-field__hint">Không thể đổi loại vì danh mục đang có sản phẩm.</p>
+              )}
               {fieldErrors.type && (
                 <p className="admin-field__error">{fieldErrors.type}</p>
               )}
