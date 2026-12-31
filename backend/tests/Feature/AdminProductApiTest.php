@@ -778,6 +778,128 @@ class AdminProductApiTest extends TestCase
             ->assertJsonPath('data.total_stock', 16);
     }
 
+    public function test_image_color_uploads_follow_each_color_and_keep_common_images(): void
+    {
+        Storage::fake('public');
+        $product = $this->createVersionedProduct();
+        $id = $product['id'];
+        DB::table('product_variants')->where('product_id', $id)->update(['color' => 'Xám đậm']);
+        $response = $this->post("/api/admin/products/$id/images", [
+            'images' => [$this->makeFakePngFile('TEST-a.png'), $this->makeFakePngFile('TEST-b.png')],
+            'colors' => [' XÁM   đậm ', null],
+        ], ['Accept' => 'application/json'])->assertCreated()->assertJsonCount(2, 'data');
+        $urls = array_column($response->json('data'), 'url');
+        $this->assertMatchesRegularExpression("~^/storage/products/$id/[a-zA-Z0-9]+-xam-dam\.png$~", $urls[0]);
+        $this->assertMatchesRegularExpression("~^/storage/products/$id/[a-zA-Z0-9]+\.png$~", $urls[1]);
+        foreach ($urls as $url) {
+            Storage::disk('public')->assertExists(substr($url, 9));
+        }
+    }
+
+    public function test_image_color_rename_preserves_file_id_order_and_can_clear_color(): void
+    {
+        Storage::fake('public');
+        $product = $this->createVersionedProduct();
+        $id = $product['id'];
+        $image = $this->post("/api/admin/products/$id/images", [
+            'image' => $this->makeFakePngFile('TEST-xe.png'),
+        ])->assertCreated()->json('data.0');
+        $url = '/api/admin/images/'.$image['id'].'/color';
+        $disk = Storage::disk('public');
+        $old = substr($image['url'], 9);
+        $content = $disk->get($old);
+        $this->patchJson($url, ['color' => 'Đỏ'])->assertUnprocessable()->assertJsonValidationErrors('color');
+        $disk->assertExists($old);
+        $colored = $this->patchJson($url, ['color' => 'Đen'])->assertOk()
+            ->assertJsonPath('data.id', $image['id'])->assertJsonPath('data.sort_order', 1)->json('data.url');
+        $this->assertStringEndsWith('-den.png', $colored);
+        $disk->assertMissing($old);
+        $this->assertSame($content, $disk->get(substr($colored, 9)));
+        $common = $this->patchJson($url, ['color' => null])->assertOk()->json('data.url');
+        $this->assertMatchesRegularExpression("~^/storage/products/$id/[a-zA-Z0-9]+\.png$~", $common);
+        $disk->assertMissing(substr($colored, 9));
+        $this->assertSame($content, $disk->get(substr($common, 9)));
+        $this->assertDatabaseHas('product_images', ['id' => $image['id'], 'url' => $common]);
+        $this->deleteJson('/api/admin/images/'.$image['id'])->assertOk();
+        $disk->assertMissing(substr($common, 9));
+    }
+
+    public function test_image_color_invalid_batch_does_not_save_partial_files(): void
+    {
+        Storage::fake('public');
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'].'/images';
+        $files = [$this->makeFakePngFile('TEST-a.png'), $this->makeFakePngFile('TEST-b.png')];
+        foreach ([['Đen', 'Xám'], ['Đen']] as $colors) {
+            $this->post($url, ['images' => $files, 'colors' => $colors], ['Accept' => 'application/json'])
+                ->assertUnprocessable();
+        }
+        $this->post($url, ['image' => $files[0], 'color' => 'Đỏ'], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('color');
+        $this->assertDatabaseCount('product_images', 0);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_image_color_slug_is_unambiguous_and_matches_vietnamese_punctuation(): void
+    {
+        Storage::fake('public');
+        $product = $this->createVersionedProduct();
+        $id = $product['id'];
+        $url = "/api/admin/products/$id/images";
+        $file = $this->makeFakePngFile('TEST-a.png');
+        $color = 'Đỏ & Xanh nhạt';
+        $row = ['product_id' => $id, 'color' => $color, 'size' => '49', 'stock' => 1,
+            'min_height' => 150, 'max_height' => 165];
+        DB::table('product_variants')->insert($row);
+        $upload = $this->post($url, ['image' => $file, 'color' => $color], ['Accept' => 'application/json'])
+            ->assertCreated()->json('data.0');
+        $this->assertStringEndsWith('-do-xanh-nhat.png', $upload['url']);
+        DB::table('product_variants')->insert(['color' => 'Do Xanh nhat'] + $row);
+        $this->post($url, ['image' => $file, 'color' => $color], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonValidationErrors('color');
+        $this->patchJson('/api/admin/images/'.$upload['id'].'/color', [])
+            ->assertUnprocessable()->assertJsonValidationErrors('color');
+        $this->assertDatabaseCount('product_images', 1);
+    }
+
+    public function test_image_color_restores_file_if_updating_url_fails(): void
+    {
+        Storage::fake('public');
+        $product = $this->createVersionedProduct();
+        $image = $this->post('/api/admin/products/'.$product['id'].'/images', [
+            'image' => $this->makeFakePngFile('TEST-rollback.png'),
+        ])->assertCreated()->json('data.0');
+        ProductImage::updating(function () {
+            throw new \RuntimeException('TEST-Lỗi ghi URL');
+        });
+        $this->withoutExceptionHandling();
+        try {
+            $this->patchJson('/api/admin/images/'.$image['id'].'/color', ['color' => 'Đen']);
+            $this->fail('Phải báo lỗi khi không cập nhật được URL.');
+        } catch (\RuntimeException $error) {
+            $this->assertSame('TEST-Lỗi ghi URL', $error->getMessage());
+        }
+        $this->assertSame([substr($image['url'], 9)], Storage::disk('public')->allFiles());
+        $this->assertDatabaseHas('product_images', ['id' => $image['id'], 'url' => $image['url']]);
+    }
+
+    public function test_image_color_cannot_rename_seed_external_missing_or_other_product_files(): void
+    {
+        Storage::fake('public');
+        $product = $this->createVersionedProduct();
+        $id = $product['id'];
+        $other = 'products/999/TEST.png';
+        Storage::disk('public')->put($other, 'TEST');
+        foreach (['/images/TEST.png', 'https://example.com/TEST.png', "/storage/$other",
+            "/storage/products/$id/TEST.png"] as $index => $url) {
+            $image = ProductImage::create(['product_id' => $id, 'url' => $url, 'sort_order' => $index + 1]);
+            $this->patchJson("/api/admin/images/{$image->id}/color", ['color' => 'Đen'])
+                ->assertUnprocessable()->assertJsonValidationErrors('color');
+            $this->assertSame($url, $image->fresh()->url);
+        }
+        Storage::disk('public')->assertExists($other);
+    }
+
     public function test_admin_can_upload_multiple_images_reorder_and_delete_external_or_uploaded_images(): void
     {
         Storage::fake('public');

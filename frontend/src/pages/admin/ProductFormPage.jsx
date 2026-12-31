@@ -14,11 +14,13 @@ import {
   getAdminProduct,
   reorderAdminProductImages,
   updateAdminProduct,
+  updateAdminImageColor,
   uploadAdminProductImage,
 } from '../../api/adminProductApi.js';
 import axiosClient, { resolveAssetUrl } from '../../api/axiosClient.js';
 import QuickVariants from './QuickVariants.jsx';
 import { cleanLabel, heightErrors, labelKey, pairKey, sizeFits } from './variantRules.js';
+import { imageColorSlugs, isUploadedImage, toSlug } from '../../utils/productImageColor.js';
 import AdminIconButton from '../../components/admin/AdminIconButton.jsx';
 import AdminToast from '../../components/admin/AdminToast.jsx';
 import ConfirmDeleteModal from '../../components/admin/ConfirmDeleteModal.jsx';
@@ -154,6 +156,7 @@ function ProductFormPage() {
 
   // Ảnh đã lưu trên server (chế độ sửa) và ảnh chờ tải (chế độ thêm mới)
   const [serverImages, setServerImages] = useState([]);
+  const [savedColors, setSavedColors] = useState([]);
   const [queuedImages, setQueuedImages] = useState([]);
   const [selectedPreviewKey, setSelectedPreviewKey] = useState('');
   const [draggingImageIndex, setDraggingImageIndex] = useState(null);
@@ -282,6 +285,7 @@ function ProductFormPage() {
           setVariants(loadedVariants);
           setSpecs(loadedSpecs);
           setServerImages(loadedImages);
+          setSavedColors(loadedVariants.map((row) => labelKey(row.color)));
           setSelectedPreviewKey(loadedImages[0] ? `srv-${loadedImages[0].id}` : '');
           initialSnapshotRef.current = serializeFormSnapshot(
             loadedInfo,
@@ -406,8 +410,10 @@ function ProductFormPage() {
 
   const displayedImages = useMemo(() => {
     if (isEdit) {
-      return serverImages.map((img) => ({
+      const slugs = imageColorSlugs(serverImages.map((img) => img.url));
+      return serverImages.map((img, index) => ({
         key: `srv-${img.id}`,
+        colorSlug: slugs[index],
         id: img.id,
         url: resolveAssetUrl(img.url),
         rawUrl: img.url,
@@ -416,12 +422,29 @@ function ProductFormPage() {
     }
     return queuedImages.map((img) => ({
       key: img.uid,
+      colorSlug: toSlug(img.color),
       uid: img.uid,
       url: img.previewUrl,
       name: img.file.name,
       isQueued: true,
     }));
   }, [isEdit, serverImages, queuedImages]);
+
+  const imageColors = [...new Map(variants.filter((row) => cleanLabel(row.color))
+    .map((row) => [labelKey(row.color), cleanLabel(row.color)])).values()];
+  const colorNames = new Map();
+  const ambiguousSlugs = new Set();
+  for (const color of imageColors) {
+    const slug = toSlug(color);
+    if (!slug || colorNames.has(slug)) ambiguousSlugs.add(slug);
+    if (slug) colorNames.set(slug, color);
+  }
+  const missingColors = imageColors.filter((color) =>
+    !displayedImages.some((img) => img.colorSlug && img.colorSlug === toSlug(color)));
+  const orphanImages = displayedImages.filter((img) => img.colorSlug && !colorNames.has(img.colorSlug));
+  const invalidQueuedColor = !isEdit && queuedImages.some((item) =>
+    item.color && (ambiguousSlugs.has(toSlug(item.color)) || !colorNames.has(toSlug(item.color))));
+  const hasNewColors = isEdit && imageColors.some((color) => !savedColors.includes(labelKey(color)));
 
   const activePreviewImage = useMemo(() => {
     if (displayedImages.length === 0) return null;
@@ -432,6 +455,24 @@ function ProductFormPage() {
   }, [displayedImages, selectedPreviewKey]);
 
   // ---------- Xử lý chọn, tải lần lượt, đổi thứ tự và xóa ảnh ----------
+
+  const handleImageColor = async (img, color) => {
+    if (isSaving || imageActionBusy) return;
+    if (img.isQueued) {
+      setQueuedImages((prev) => prev.map((item) => item.uid === img.uid ? { ...item, color } : item));
+      return;
+    }
+    setImageActionBusy(true);
+    try {
+      const updated = await updateAdminImageColor(img.id, color);
+      setServerImages((prev) => prev.map((item) => item.id === img.id ? updated : item));
+      setToast({ type: 'success', message: 'Đã lưu màu ảnh.' });
+    } catch (error) {
+      setToast({ type: 'error', message: parseApiError(error, 'Không thể đổi màu ảnh.').message });
+    } finally {
+      setImageActionBusy(false);
+    }
+  };
 
   const handleSelectImageFiles = async (event) => {
     const pickedFiles = Array.from(event.target.files || []);
@@ -840,6 +881,9 @@ function ProductFormPage() {
 
     setShowSizeErrors(true);
     const clientErrors = validateBeforeSubmit();
+    if (invalidQueuedColor) {
+      clientErrors.images = 'Vui lòng chọn lại màu ảnh hoặc chọn Ảnh chung trước khi lưu.';
+    }
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
       setFormError('Vui lòng kiểm tra lại các trường báo đỏ bên dưới.');
@@ -901,7 +945,7 @@ function ProductFormPage() {
             filename: item.file.name,
           });
           try {
-            await uploadAdminProductImage(createdProduct.id, item.file);
+            await uploadAdminProductImage(createdProduct.id, item.file, colorNames.get(toSlug(item.color)) || '');
           } catch (uploadError) {
             failed.push({
               name: item.file.name,
@@ -1339,6 +1383,22 @@ function ProductFormPage() {
               </div>
             )}
 
+            {missingColors.length > 0 && (
+              <p className="product-image-warning">Màu chưa có ảnh riêng: {missingColors.join(', ')}.</p>
+            )}
+            {orphanImages.length > 0 && (
+              <p className="product-image-warning">Ảnh mang màu không còn trong phân loại: {orphanImages.map(
+                (img) => `ảnh ${displayedImages.indexOf(img) + 1} (${img.colorSlug})`
+              ).join(', ')}.</p>
+            )}
+            {ambiguousSlugs.size > 0 && (
+              <p className="product-image-warning">Có màu trùng hoặc không có tên sau khi bỏ dấu. Hãy đổi tên màu để phân biệt ảnh.</p>
+            )}
+            {hasNewColors && <p className="product-image-warning">Hãy lưu phân loại mới rồi mở lại để gán ảnh cho màu mới.</p>}
+            {invalidQueuedColor && fieldErrors.images && <p className="admin-field__error">{fieldErrors.images}</p>}
+            {isEdit && displayedImages.some((img) => isUploadedImage(img.rawUrl)) && (
+              <p className="admin-field__hint">Đổi màu ảnh đã tải sẽ lưu ngay.</p>
+            )}
             {displayedImages.length > 0 && (
               <div className="product-image-grid">
                 {displayedImages.map((img, index) => {
@@ -1382,6 +1442,28 @@ function ProductFormPage() {
                         />
                       </button>
 
+                      {img.isQueued || isUploadedImage(img.rawUrl) ? (
+                        <select className="admin-field__select product-image-color"
+                          aria-label={`Màu ảnh ${index + 1}`}
+                          value={img.colorSlug}
+                          disabled={imageActionBusy || isSaving || isDeletingImage}
+                          onChange={(e) => handleImageColor(img, colorNames.get(e.target.value) || '')}>
+                          <option value="">Ảnh chung</option>
+                          {img.colorSlug && !colorNames.has(img.colorSlug) && (
+                            <option value={img.colorSlug} disabled>{img.colorSlug} (cũ)</option>
+                          )}
+                          {[...colorNames].map(([slug, color]) => slug && (
+                            <option key={slug} value={slug}
+                              disabled={ambiguousSlugs.has(slug) || (isEdit && !savedColors.includes(labelKey(color)))}>
+                              {color}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="admin-field__hint" title="Ảnh mẫu hoặc liên kết ngoài, không thể đổi màu">
+                          {colorNames.get(img.colorSlug) || img.colorSlug || 'Ảnh chung'} (cố định)
+                        </span>
+                      )}
                       <div className="product-image-tile__controls">
                         <button
                           type="button"
