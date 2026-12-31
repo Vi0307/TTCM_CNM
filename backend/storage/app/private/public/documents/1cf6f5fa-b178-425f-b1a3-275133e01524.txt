@@ -1,0 +1,621 @@
+Giới thiệu cửa hàng VeloTech và cách mua hàng
+
+VeloTech là cửa hàng gì
+
+VeloTech là cửa hàng bán xe đạp và phụ tùng xe đạp, bán tại cửa hàng và trên website. VeloTech có 4 dòng xe: xe đạp địa hình, xe đạp đua, xe đạp đường phố và xe đạp gấp. Cửa hàng cũng bán 4 nhóm phụ tùng: bộ khung, bộ phanh, bộ truyền động và ghi đông.
+
+Thông tin liên hệ VeloTech: địa chỉ, hotline, email
+
+- Địa chỉ cửa hàng: 10/3 Hải Sơn
+- Hotline: 1900 1895
+- Email hỗ trợ: VeloTech@kinhdoanh.com
+
+Khách có thể gọi hotline để được tư vấn chọn xe, hỏi về đơn hàng, bảo hành hoặc đổi trả. Khi hỏi về đơn hàng, khách nên chuẩn bị sẵn mã đơn và số điện thoại đặt hàng. Trước khi đến cửa hàng, khách nên gọi hotline để hỏi giờ mở cửa và mẫu xe muốn xem.
+
+VeloTech bán những dòng xe đạp nào
+
+VeloTech bán 4 dòng xe đạp:
+
+- Xe đạp địa hình: lốp to, có phuộc nhún, đi được đường dốc, đường đất và đường đô thị.
+- Xe đạp đua: khung nhẹ, tay lái cong, đi nhanh, hợp với người thích đi xa.
+- Xe đạp đường phố: tư thế ngồi thoải mái, hợp đi học, đi làm và dạo phố.
+- Xe đạp gấp: bánh nhỏ, gấp gọn để mang lên chung cư hoặc cho vào xe hơi.
+
+Giá và số lượng còn lại của từng mẫu được cập nhật trên trang sản phẩm của website.
+
+VeloTech bán những phụ tùng xe đạp nào
+
+VeloTech bán 4 nhóm phụ tùng xe đạp:
+
+- Bộ khung: phần khung để tự ráp xe hoặc thay khung cũ.
+- Bộ phanh: phanh và các bộ phận đi kèm.
+- Bộ truyền động: các bộ phận giúp xe chạy và chuyển số, như đùi đĩa, líp, xích, bộ đề.
+- Ghi đông: tay lái cho xe đua và xe địa hình.
+
+Mỗi phụ tùng chỉ lắp được với một số loại xe. Khách nên xem thông số trên trang sản phẩm hoặc gọi hotline 1900 1895 trước khi mua.
+
+VeloTech có bán mũ bảo hiểm, đèn, khóa xe không
+
+Danh mục hiện tại của VeloTech gồm xe đạp và 4 nhóm phụ tùng: bộ khung, bộ phanh, bộ truyền động, ghi đông. Mũ bảo hiểm, đèn, khóa, găng tay và bình nước chưa có trong danh mục này. Khách có thể gọi hotline 1900 1895 để hỏi khi cần.
+
+Các thương hiệu xe đạp và phụ tùng tại VeloTech
+
+Các thương hiệu chính tại VeloTech là Merida, Chevaux, Calli và Dahon. Về linh kiện và phụ tùng, cửa hàng có các hãng Shimano, Quick, Nesto, Promax, UNO và Magicbros. Khách có thể lọc sản phẩm theo thương hiệu trên website để xem các mẫu đang bán.
+
+Cách tạo tài khoản và đăng nhập VeloTech
+
+Khách có thể tạo tài khoản VeloTech bằng email, hoặc đăng nhập nhanh bằng Google hay Facebook. Khách chưa đăng nhập vẫn xem được sản phẩm. Muốn thêm hàng vào giỏ và đặt hàng thì khách cần đăng nhập.
+
+Cách sửa thông tin cá nhân và đổi mật khẩu
+
+Sau khi đăng nhập, khách mở trang Profile (đường dẫn /profile) để sửa họ tên, số điện thoại, địa chỉ và đổi mật khẩu. Khách nên kiểm tra số điện thoại và địa chỉ trước khi đặt hàng để việc giao hàng không bị chậm.
+
+Cách đặt hàng trên website VeloTech
+
+Các bước đặt hàng tại VeloTech:
+
+1. Đăng nhập tài khoản.
+2. Chọn sản phẩm, chọn size và màu nếu có.
+3. Thêm vào giỏ hàng, kiểm tra lại số lượng.
+4. Nhập tên người nhận, số điện thoại và địa chỉ giao hàng.
+5. Chọn cách thanh toán: COD hoặc thẻ qua Stripe.
+6. Xác nhận đặt hàng.
+
+Nếu chưa chắc về size, khách nên hỏi chatbot hoặc gọi hotline 1900 1895 trước khi đặt.
+
+Các cách thanh toán tại VeloTech: COD và thẻ
+
+VeloTech có 2 cách thanh toán:
+
+- COD: khách trả tiền khi nhận hàng.
+- Stripe: khách trả tiền online bằng thẻ. Khách nhập thông tin thẻ trên trang thanh toán của Stripe.
+
+Nếu thanh toán thẻ không thành công, khách kiểm tra lại thông tin thẻ, thử thẻ khác hoặc chọn COD. Nhân viên VeloTech không bao giờ hỏi mật khẩu, mã OTP hay số thẻ qua điện thoại hoặc khung chat.
+
+Ý nghĩa các trạng thái đơn hàng
+
+Đơn hàng tại VeloTech có 5 trạng thái:
+
+- Chờ xác nhận: đơn vừa được đặt, cửa hàng chưa xử lý.
+- Đã xác nhận: cửa hàng đã nhận đơn và đang chuẩn bị hàng.
+- Đang giao: hàng đang trên đường đến khách.
+- Hoàn thành: khách đã nhận được hàng.
+- Đã hủy: đơn không còn được xử lý.
+
+Khách đăng nhập và mở phần đơn hàng của mình để xem trạng thái.
+
+Cách đánh giá sản phẩm đã mua
+
+Khách chỉ đánh giá được sản phẩm sau khi đơn hàng đã hoàn thành. Mức đánh giá từ 1 đến 5 sao, có thể viết thêm nhận xét. Khách chưa mua hoặc đơn chưa hoàn thành thì chưa thể đánh giá.
+
+
+----------------------------------------
+
+Hướng dẫn chọn xe đạp và chọn size tại VeloTech
+
+Nên chọn dòng xe đạp nào theo nhu cầu
+
+Cách chọn nhanh dòng xe đạp theo nhu cầu:
+
+- Đi học, đi làm, dạo phố: chọn xe đạp đường phố.
+- Đi đường xấu, đường đất, đường dốc: chọn xe đạp địa hình.
+- Đi nhanh, tập thể thao, đi xa trên đường nhựa: chọn xe đạp đua.
+- Ở chung cư, hay mang xe lên ô tô: chọn xe đạp gấp.
+
+Nếu có nhiều nhu cầu, khách nên chọn theo loại đường mình đi nhiều nhất trong tuần.
+
+Xe đạp địa hình phù hợp với ai
+
+Xe đạp địa hình có lốp to và phuộc nhún, nên bám đường tốt và đỡ xóc. Xe hợp với người đi đường đất, đường dốc, đường nhiều ổ gà, hoặc người thích cảm giác chắc chắn khi đi trong phố.
+
+Điểm cần cân nhắc: xe thường nặng hơn và đi trên đường nhựa tốn sức hơn xe đua. Nếu chỉ đi đường nhựa bằng phẳng, khách nên xem thêm xe đạp đường phố.
+
+Xe đạp đua phù hợp với ai
+
+Xe đạp đua có khung nhẹ, lốp nhỏ và tay lái cong, nên đi nhanh và đỡ tốn sức trên đường nhựa. Xe hợp với người tập thể thao, đi quãng đường dài hoặc đi theo nhóm.
+
+Điểm cần cân nhắc: người lái phải cúi người nhiều hơn, lốp nhỏ nên xóc hơn khi gặp đường xấu. Người mới cần vài buổi để quen với tay lái cong. Khách bị đau lưng, đau cổ nên chạy thử trước khi mua.
+
+Xe đạp đường phố phù hợp với ai
+
+Xe đạp đường phố có tư thế ngồi thẳng và thoải mái, dễ điều khiển. Xe hợp với học sinh, sinh viên, người đi làm và người lớn tuổi đi dạo. Đây là lựa chọn dễ làm quen nhất cho người mới.
+
+Điểm cần cân nhắc: xe không dành cho đường núi, đường đá và đi không nhanh bằng xe đạp đua.
+
+Xe đạp gấp phù hợp với ai
+
+Xe đạp gấp có bánh nhỏ, gấp lại được để mang lên chung cư, văn phòng hoặc cho vào cốp ô tô. Xe hợp với người ở nơi chật, người đi quãng ngắn trong phố, hoặc kết hợp đi xe buýt và ô tô.
+
+Điểm cần cân nhắc: bánh nhỏ nên xóc hơn khi qua ổ gà, không hợp đường đất và đường dốc dài. Trước mỗi lần đi, khách cần kiểm tra các khóa gấp đã cài chặt.
+
+Người mới đi xe đạp nên chọn xe nào
+
+Người mới nên bắt đầu với xe đạp đường phố, vì tư thế ngồi thoải mái và dễ giữ thăng bằng. Nếu đường gần nhà nhiều ổ gà, xe đạp địa hình là lựa chọn chắc chắn hơn. Nếu nhà chật hoặc ở chung cư, có thể chọn xe đạp gấp bánh 20 inch.
+
+Người mới nên ưu tiên xe đúng size và phanh tốt, sau đó mới xét đến số tốc độ hay trọng lượng xe.
+
+Chọn xe đạp đi học, đi làm hằng ngày
+
+Để đi học, đi làm hằng ngày, khách nên chọn theo quãng đường:
+
+- Dưới 5 km, đường bằng: xe đạp đường phố hoặc xe đạp gấp.
+- Từ 5 đến 10 km: xe đạp đường phố có nhiều tốc độ.
+- Trên 10 km, đường nhựa tốt: xe đạp đua, hoặc xe đạp đường phố loại nhẹ.
+- Đường nhiều ổ gà, hay ngập nước: xe đạp địa hình.
+
+So sánh xe đạp địa hình và xe đạp đua
+
+- Loại đường: xe địa hình đi được đường xấu, đường đất; xe đua chỉ hợp đường nhựa tốt.
+- Tốc độ: xe đua nhanh hơn và đỡ tốn sức hơn trên đường bằng.
+- Độ êm: xe địa hình êm hơn nhờ lốp to và phuộc nhún.
+- Tư thế: xe địa hình ngồi thẳng hơn; xe đua phải cúi người nhiều hơn.
+
+Khách đi đường hỗn hợp nên chọn xe địa hình. Khách chỉ đi đường nhựa và thích tốc độ nên chọn xe đua.
+
+So sánh xe đạp đường phố và xe đạp gấp
+
+- Cất giữ: xe gấp gọn hơn nhiều, dễ mang lên nhà hoặc ô tô.
+- Đi đường dài: xe đường phố êm và nhẹ sức hơn nhờ bánh lớn.
+- Chọn size: xe gấp dễ chỉnh yên nên nhiều người trong nhà dùng chung được; xe đường phố cần chọn đúng size khung.
+
+Nếu có chỗ để xe, khách nên chọn xe đường phố. Nếu hay phải mang xe theo, khách nên chọn xe gấp.
+
+Cách đo chiều cao và chiều dài chân để chọn size xe đạp
+
+Khách đo hai số sau trước khi chọn size:
+
+1. Chiều cao: đứng thẳng sát tường, không mang giày, đo từ sàn đến đỉnh đầu.
+2. Chiều dài chân trong: kẹp một cuốn sách mỏng sát háng, đo từ sàn đến gáy sách.
+
+Chiều cao giúp chọn size gần đúng. Chiều dài chân giúp chọn khi chiều cao nằm giữa hai size: chân dài thì nghiêng về size lớn, chân ngắn thì nghiêng về size nhỏ.
+
+Khoảng chiều cao trên trang sản phẩm và bảng size tham khảo
+
+Cùng một số size nhưng mỗi hãng có thể làm khung khác nhau. Vì vậy, khoảng chiều cao ghi trên trang của từng mẫu xe tại VeloTech là thông tin chính xác nhất. Các bảng size trong tài liệu này chỉ để tham khảo ban đầu. Nếu hai thông tin khác nhau, khách hãy theo khoảng chiều cao trên trang sản phẩm.
+
+Size xe đạp địa hình 16 và 17 inch hợp chiều cao nào
+
+Xe đạp địa hình tại VeloTech có size khung 16 inch và 17 inch:
+
+- Size 16 inch: tham khảo cho người cao khoảng 155–168 cm.
+- Size 17 inch: thường hợp với người cao khoảng 165–178 cm.
+
+Người cao 165–168 cm có thể đi được cả hai size. Chọn size 16 nếu thích xe gọn, dễ xoay trở; chọn size 17 nếu chân dài hoặc đi đường dài. Số inch ở đây là size khung, không phải cỡ bánh xe.
+
+Size xe đạp đường phố 45, 46, 47, 48 cm hợp chiều cao nào
+
+Xe đạp đường phố tại VeloTech có size khung 45, 46, 47 và 48 cm. Chiều cao tham khảo:
+
+- Size 45: khoảng 155–163 cm.
+- Size 46: khoảng 158–168 cm.
+- Size 47: khoảng 165–173 cm.
+- Size 48: khoảng 168–178 cm.
+
+Các size liền nhau chỉ chênh ít, nên khách nằm giữa hai size thường đi được cả hai. Size nhỏ dễ chống chân hơn, size lớn thoải mái hơn khi đi xa.
+
+Size xe đạp đua 3XS, XXS, 46, 48, 49, 51 hợp chiều cao nào
+
+Xe đạp đua tại VeloTech có size 3XS, XXS, 46, 48, 49 và 51. Chiều cao tham khảo:
+
+- Size 3XS: khoảng 150–158 cm.
+- Size XXS và 46: khoảng 155–163 cm.
+- Size 48 và 49: khoảng 160–170 cm.
+- Size 51: khoảng 168–178 cm.
+
+Size chữ và size số là cách ghi của từng hãng, không quy đổi chính xác cho nhau. Xe đua cần đúng size hơn các dòng xe khác, vì chọn sai dễ gây mỏi lưng, cổ và tay.
+
+Xe đạp gấp bánh 14, 16, 20 inch nên chọn cỡ nào
+
+Với xe đạp gấp, số 14, 16 và 20 inch là cỡ bánh xe, không phải size khung:
+
+- Bánh 14 inch: gọn nhất, hợp quãng rất ngắn và người hay phải xách xe.
+- Bánh 16 inch: cân bằng giữa gọn và dễ đi, hợp đi trong phố.
+- Bánh 20 inch: đi êm và vững nhất, hợp đi làm hằng ngày.
+
+Xe gấp dễ chỉnh yên nên hợp với nhiều chiều cao. Người cao trên 175 cm nên ưu tiên bánh 20 inch, và kiểm tra chiều cao yên tối đa cùng tải trọng của từng mẫu.
+
+Người cao 155 đến 160 cm nên chọn size xe đạp nào
+
+Gợi ý size tại VeloTech cho người cao 155–160 cm:
+
+- Xe đạp địa hình: size 16 inch.
+- Xe đạp đường phố: size 45.
+- Xe đạp đua: size 3XS, XXS hoặc 46.
+- Xe đạp gấp: cả ba cỡ bánh, chọn theo nhu cầu đi lại.
+
+Người cao 155–160 cm nên thử đứng chống hai chân xuống đất khi ngồi trước yên, để chắc rằng khung xe không quá cao.
+
+Người cao 160 đến 165 cm nên chọn size xe đạp nào
+
+Gợi ý size tại VeloTech cho người cao 160–165 cm:
+
+- Xe đạp địa hình: size 16 inch.
+- Xe đạp đường phố: size 45 hoặc 46.
+- Xe đạp đua: size XXS, 46 hoặc 48.
+- Xe đạp gấp: bánh 16 hoặc 20 inch.
+
+Người cao 165 đến 170 cm nên chọn size xe đạp nào
+
+Gợi ý size tại VeloTech cho người cao 165–170 cm:
+
+- Xe đạp địa hình: size 17 inch; size 16 inch nếu chân ngắn hoặc thích xe gọn.
+- Xe đạp đường phố: size 46 hoặc 47.
+- Xe đạp đua: size 48 hoặc 49.
+- Xe đạp gấp: bánh 16 hoặc 20 inch.
+
+Người cao 170 đến 178 cm nên chọn size xe đạp nào
+
+Gợi ý size tại VeloTech cho người cao 170–178 cm:
+
+- Xe đạp địa hình: size 17 inch.
+- Xe đạp đường phố: size 47 hoặc 48.
+- Xe đạp đua: size 51.
+- Xe đạp gấp: bánh 20 inch.
+
+Người cao trên 178 cm, đến 185 cm nên chọn xe đạp nào
+
+Người cao trên 178 cm thường cần khung lớn hơn các size phổ biến tại VeloTech. Xe địa hình size 17, xe đường phố size 48 và xe đua size 51 có thể hơi nhỏ, dễ gây mỏi gối và lưng khi đi lâu.
+
+Khách cao 178–185 cm nên xem khoảng chiều cao của từng mẫu trên trang sản phẩm. Khách cũng có thể xem xe đạp gấp bánh 20 inch, vì yên chỉnh được cao hơn. Khách nên gọi hotline 1900 1895 hoặc đến cửa hàng thử trước khi mua.
+
+Chiều cao nằm giữa hai size xe đạp thì chọn size nào
+
+Khi chiều cao hợp cả hai size, khách chọn như sau:
+
+- Chọn size nhỏ nếu chân ngắn, mới tập đi, hoặc thích xe gọn và dễ điều khiển.
+- Chọn size lớn nếu chân dài, tay dài, hoặc hay đi đường xa.
+
+Xe hơi nhỏ có thể nâng yên lên một chút. Xe quá lớn thì khó chỉnh cho vừa, nên khi phân vân, người mới thường chọn size nhỏ sẽ an toàn hơn.
+
+Cách kiểm tra xe đạp có vừa người không
+
+Khách kiểm tra nhanh 4 điểm sau:
+
+1. Đứng qua khung xe: háng phải cách thanh khung vài cm. Xe địa hình cần khoảng cách rộng hơn xe đường phố.
+2. Ngồi trên yên, đặt gót chân lên bàn đạp ở điểm thấp nhất: chân gần như duỗi thẳng.
+3. Tay cầm ghi đông: khuỷu tay hơi cong, vai không bị nhướn lên.
+4. Bóp phanh dễ dàng, không phải với tay.
+
+Dấu hiệu chọn sai size hoặc chỉnh yên chưa đúng
+
+- Đau phía trước đầu gối: yên có thể đang quá thấp.
+- Hông lắc khi đạp, đau phía sau gối: yên có thể đang quá cao.
+- Mỏi cổ, vai, tê tay: ghi đông có thể quá xa hoặc quá thấp.
+- Khó chống chân khi dừng: khung hoặc yên có thể quá cao.
+
+Khách nên chỉnh yên trước. Nếu vẫn khó chịu, có thể xe chưa đúng size. Nếu đau kéo dài, khách nên ngừng đạp xe và đi khám.
+
+
+----------------------------------------
+
+Tư vấn chọn phụ tùng xe đạp tại VeloTech
+
+Cần biết gì trước khi mua phụ tùng xe đạp
+
+Phụ tùng xe đạp chỉ dùng được khi khớp với xe. Trước khi mua, khách nên chuẩn bị:
+
+- Tên hãng và mẫu xe đang đi.
+- Loại xe: địa hình, đua, đường phố hay gấp.
+- Loại phanh đang dùng.
+- Số tầng líp phía sau.
+- Ảnh chụp bộ phận cần thay và các thông số in trên đó.
+
+Khách gửi thông tin này qua email VeloTech@kinhdoanh.com hoặc gọi hotline 1900 1895 để được kiểm tra trước khi đặt hàng.
+
+Các loại phanh xe đạp phổ biến
+
+- Phanh đĩa dầu: dùng dầu để ép má phanh vào đĩa, bóp nhẹ và phanh mạnh.
+- Phanh đĩa cơ: dùng dây cáp để ép má phanh vào đĩa, dễ sửa hơn phanh dầu.
+- Phanh V: hai càng phanh ép vào vành, hay gặp ở xe đường phố và xe địa hình phổ thông.
+- Phanh U (phanh gọng, caliper): một cụm phanh ép vào vành, hay gặp ở xe đua và một số xe đường phố.
+
+So sánh phanh đĩa dầu với phanh V và phanh U
+
+Phanh đĩa dầu:
+- Ưu điểm: bóp nhẹ tay, phanh tốt cả khi trời mưa, không làm mòn vành.
+- Nhược điểm: giá thường cao hơn, cần thợ có dụng cụ để thay dầu.
+
+Phanh V và phanh U:
+- Ưu điểm: nhẹ, đơn giản, dễ tự thay má phanh.
+- Nhược điểm: phanh yếu hơn khi vành ướt hoặc dính bùn, làm mòn vành theo thời gian.
+
+Khách đi mưa, đi đường dốc nên chọn phanh đĩa dầu. Khách đi phố bằng phẳng dùng phanh V hoặc phanh U là đủ.
+
+Có thể đổi từ phanh V hoặc phanh U sang phanh đĩa không
+
+Chỉ đổi được khi khung và phuộc có sẵn chỗ bắt phanh đĩa. Ngoài ra, xe cần có trục bánh gắn được đĩa phanh và tay phanh đúng loại. Nếu khung không có chỗ bắt phanh đĩa thì không nên hàn hoặc chế thêm, vì có thể làm yếu khung và gây tai nạn.
+
+Khách nên gửi ảnh phần khung gần bánh sau và phuộc trước cho VeloTech để được kiểm tra trước.
+
+Kiểm tra phanh đĩa có lắp vừa xe không
+
+Khi mua phanh đĩa, khách cần kiểm tra:
+
+- Kiểu bắt phanh trên khung và phuộc: Post Mount hoặc Flat Mount.
+- Cỡ đĩa phanh khung cho phép, thường là 140, 160 hoặc 180 mm.
+- Kiểu gắn đĩa vào trục bánh: 6 bu lông hoặc Center Lock.
+- Tay phanh đúng loại: phanh dầu dùng tay phanh dầu, phanh cơ dùng tay phanh cơ.
+
+Sai một trong các điểm này thì phanh không lắp được hoặc hoạt động không an toàn.
+
+Dầu phanh và má phanh đĩa: những điều cần nhớ
+
+Mỗi hệ phanh dầu dùng một loại dầu riêng, là dầu khoáng hoặc dầu DOT. Phanh dầu Shimano dùng dầu khoáng. Tuyệt đối không dùng lẫn hai loại, vì sẽ làm hỏng gioăng và có thể mất phanh.
+
+Má phanh phải đúng mẫu với cụm phanh. Không để dầu, mỡ dính vào má phanh và đĩa phanh. Sau khi thay phanh dầu, khách nên nhờ thợ xả khí và thử phanh trước khi đi.
+
+Tay phanh xe đạp có dùng chung cho các loại phanh không
+
+Không phải tay phanh nào cũng dùng chung được. Phanh V cần tay phanh kéo dây dài. Phanh U và nhiều loại phanh cơ của xe đua cần tay phanh kéo dây ngắn. Dùng sai loại sẽ làm phanh yếu hoặc bó phanh. Phanh dầu cần tay phanh dầu riêng, không dùng được tay phanh kéo dây thông thường.
+
+Bộ truyền động xe đạp gồm những gì
+
+Bộ truyền động gồm đùi đĩa, trục giữa, xích, líp, đề sau, đề trước (nếu có) và tay đề. Các bộ phận này phải cùng số tốc độ và tương thích với nhau. Ví dụ, líp 11 tầng cần xích, tay đề và đề sau dành cho 11 tầng.
+
+Cách an toàn nhất là thay cả bộ của cùng một dòng sản phẩm, hoặc hỏi VeloTech trước khi thay lẻ từng món.
+
+So sánh truyền động cơ và truyền động điện Di2
+
+Truyền động cơ:
+- Chuyển số bằng dây cáp, không cần sạc pin.
+- Dễ sửa, giá thường thấp hơn, cần chỉnh lại khi dây bị giãn.
+
+Truyền động điện Di2 của Shimano:
+- Chuyển số bằng mô tơ điện, bấm nhẹ, nhanh và chính xác.
+- Cần sạc pin, giá thường cao hơn, nên để thợ có kinh nghiệm lắp.
+
+Người đi học, đi làm nên chọn truyền động cơ. Người tập luyện nhiều, đi đua hoặc muốn chuyển số nhẹ nhất có thể chọn Di2.
+
+Có thể nâng cấp từ truyền động cơ lên Di2 không
+
+Có thể, nếu khung xe có chỗ đi dây và gắn pin phù hợp với đời Di2 định lắp. Tay đề, đề trước và đề sau của bộ cơ không dùng chung được với Di2, nên phải thay các phần này. Líp, xích và đùi đĩa có thể giữ lại nếu cùng số tốc độ và được hãng ghi là tương thích.
+
+Khách nên gửi tên mẫu xe và số tốc độ hiện tại cho VeloTech để được kiểm tra trước khi mua.
+
+Kiểm tra bộ truyền động có lắp vừa xe không
+
+Trước khi mua bộ truyền động, khách kiểm tra:
+
+- Số tầng líp hiện tại: 8, 9, 10, 11 hoặc 12.
+- Loại xe: bộ cho xe địa hình và xe đua thường không dùng lẫn được.
+- Kiểu trục gắn líp trên bánh sau.
+- Kiểu trục giữa của khung.
+- Cỡ líp lớn nhất mà đề sau cho phép.
+
+Chuyển sang nhiều tầng hơn có thể phải thay cả tay đề, đề sau, xích, líp và đôi khi cả bánh sau.
+
+Khi nào cần thay xích, líp và đĩa xe đạp
+
+Khách nên kiểm tra xích bằng thước đo độ giãn. Thông thường nên thay xích khi độ giãn đạt khoảng 0,5% với hệ 11–12 tầng, hoặc 0,75% với hệ ít tầng hơn. Thay xích đúng lúc giúp líp và đĩa lâu mòn hơn.
+
+Dấu hiệu cần kiểm tra: xích trượt khi đạp mạnh, chuyển số không chính xác, răng líp hoặc răng đĩa bị nhọn.
+
+So sánh ghi đông xe địa hình và ghi đông xe đua
+
+Ghi đông xe địa hình (MTB):
+- Dạng thẳng hoặc hơi cong lên, bản rộng, giúp điều khiển vững trên đường xấu.
+
+Ghi đông xe đua (Road):
+- Dạng cong xuống, bản hẹp, có nhiều vị trí đặt tay và giúp giảm cản gió.
+
+Hai loại này dùng tay phanh và tay đề khác nhau, vì đường kính ống chỗ gắn không giống nhau. Muốn đổi từ ghi đông thẳng sang ghi đông cong, khách thường phải thay cả tay phanh và tay đề.
+
+Ý nghĩa các size ghi đông 380x100mm, 400x100mm, 400x110mm, 42cm, 44cm, 78cm
+
+- 380x100mm, 400x100mm, 400x110mm: ghi đông xe đua liền pô tăng. Số đầu là chiều rộng ghi đông, số sau là chiều dài pô tăng.
+- 42cm và 44cm: chiều rộng ghi đông xe đua.
+- 78cm: chiều rộng ghi đông xe địa hình.
+
+Ví dụ, 400x110mm nghĩa là ghi đông rộng 400 mm (40 cm), pô tăng dài 110 mm. Pô tăng dài hơn thì người lái phải với tay xa hơn.
+
+Chọn chiều rộng ghi đông xe đạp cho phù hợp
+
+Ghi đông xe đua nên rộng gần bằng khoảng cách giữa hai mỏm vai:
+
+- Vai hẹp: tham khảo 380 mm.
+- Vai trung bình: tham khảo 400 đến 420 mm.
+- Vai rộng: tham khảo 440 mm.
+
+Ghi đông xe địa hình rộng 78 cm giúp lái vững trên đường xấu. Nếu người lái vai nhỏ hoặc hay đi trong phố đông, có thể thấy hơi rộng. Khách nên hỏi thợ trước khi cắt ngắn ghi đông.
+
+Kiểm tra ghi đông có lắp vừa xe không
+
+Trước khi mua ghi đông, khách kiểm tra:
+
+- Đường kính chỗ kẹp với pô tăng, thường là 31,8 mm; một số xe dùng 25,4 mm hoặc 35 mm. Hai bộ phận phải cùng số.
+- Loại tay phanh và tay đề đang dùng: loại cho xe đua hay xe địa hình.
+- Với ghi đông liền pô tăng: đường kính cổ phuộc và cách đi dây của xe.
+
+Ghi đông carbon cần siết đúng lực ghi trên sản phẩm. Siết quá chặt có thể làm nứt ghi đông.
+
+Chọn size bộ khung XS, S, M, L theo chiều cao
+
+Bộ khung tại VeloTech có size XS, S, M và L. Chiều cao tham khảo:
+
+- XS: khoảng 150–160 cm.
+- S: khoảng 160–170 cm.
+- M: khoảng 168–178 cm.
+- L: khoảng 175–185 cm.
+
+Mỗi hãng có kích thước khác nhau, nên khách cần so với bảng kích thước của mẫu khung trước khi mua. Nếu đang có một chiếc xe đi vừa, khách nên so khung mới với chiếc xe đó.
+
+Kiểm tra bộ khung có dùng lại được đồ cũ không
+
+Khi thay khung và muốn dùng lại đồ cũ, khách kiểm tra:
+
+- Cỡ bánh xe và độ rộng lốp khung cho phép.
+- Loại phanh: phanh đĩa hay phanh vành.
+- Kiểu trục bánh trước và sau.
+- Kiểu trục giữa.
+- Đường kính cọc yên.
+- Kiểu cổ phuộc.
+
+Chỉ cần một thông số không khớp là có thể phải mua thêm phụ tùng. Khách nên nhờ VeloTech kiểm tra danh sách đồ cũ trước khi mua khung.
+
+Phụ tùng nào có thể tự lắp, phụ tùng nào nên nhờ thợ
+
+Khách có dụng cụ và kinh nghiệm có thể tự thay má phanh vành, bàn đạp, tay nắm và xích.
+
+Khách nên nhờ thợ khi lắp phanh dầu, bộ truyền động, Di2, trục giữa, bộ khung và ghi đông carbon. Đây là các phần ảnh hưởng trực tiếp đến an toàn. Sau khi thay phanh hoặc ghi đông, luôn thử ở nơi vắng, đi chậm trước khi ra đường.
+
+
+----------------------------------------
+
+Chính sách giao hàng, đổi trả, bảo hành và bảo dưỡng tại VeloTech
+
+Thời gian giao hàng của VeloTech
+
+Sau khi đơn được xác nhận, thời gian giao hàng dự kiến là:
+
+- Cùng tỉnh, thành phố với cửa hàng: 1–2 ngày làm việc.
+- Tỉnh, thành phố khác: 3–7 ngày làm việc.
+
+Thời gian có thể lâu hơn vào dịp lễ, Tết hoặc khi thời tiết xấu. Khách theo dõi trạng thái đơn trên website hoặc gọi hotline 1900 1895.
+
+Phí giao hàng của VeloTech
+
+Phí giao hàng tùy vào địa chỉ nhận và kích thước hàng. Xe đạp là hàng lớn nên phí có thể khác với phụ tùng. Khách xem tổng tiền khi đặt hàng, hoặc gọi hotline 1900 1895 để hỏi phí trước khi đặt.
+
+Kiểm tra hàng khi nhận xe đạp hoặc phụ tùng
+
+Khi nhận hàng, khách nên kiểm tra trước mặt người giao:
+
+1. Thùng hàng có bị rách, móp hay ướt không.
+2. Đúng mẫu, đúng size, đúng màu và đủ phụ kiện đi kèm.
+3. Khung, vành, ghi đông có bị trầy, móp hoặc cong không.
+
+Nếu có vấn đề, khách chụp ảnh, quay video và báo VeloTech trong vòng 48 giờ qua hotline 1900 1895. Khách có quyền từ chối nhận nếu hàng sai mẫu hoặc hư hỏng rõ ràng.
+
+Xe đạp giao đến đã lắp sẵn chưa
+
+Khi giao xa, xe đạp có thể được tháo một số phần như bánh trước, ghi đông, bàn đạp và yên để đóng thùng. Khách lắp theo hướng dẫn đi kèm hoặc nhờ thợ gần nhà. Trước khi đi lần đầu, cần kiểm tra phanh, ghi đông, bánh xe và yên đã chắc chắn. Nếu chưa chắc, khách gọi hotline 1900 1895 để được hướng dẫn.
+
+Cách hủy đơn hàng tại VeloTech
+
+Khách có thể yêu cầu hủy khi đơn đang ở trạng thái Chờ xác nhận hoặc Đã xác nhận. Khi đơn đã chuyển sang Đang giao thì không hủy được trên website; khách gọi hotline 1900 1895 để được hỗ trợ.
+
+Với đơn đã trả tiền bằng thẻ, khách gọi hotline để cửa hàng xử lý hủy đơn và hoàn tiền.
+
+Đổi trả hàng tại VeloTech trong bao lâu
+
+VeloTech nhận đổi hoặc trả hàng trong vòng 7 ngày kể từ ngày khách nhận hàng. Hàng cần còn mới, chưa qua sử dụng, đủ phụ kiện, hộp và hóa đơn hoặc mã đơn hàng.
+
+Chạy thử nhẹ trong nhà để kiểm tra size vẫn được chấp nhận, miễn là xe không bị trầy xước hay dính bẩn.
+
+Đổi size xe đạp khi mua không vừa
+
+Nếu xe không vừa, khách được đổi size trong 7 ngày kể từ ngày nhận hàng, khi xe còn mới và size cần đổi còn hàng. Nếu size mới có giá khác, khách trả thêm hoặc được hoàn phần chênh lệch. Khách chịu phí vận chuyển khi đổi vì chọn sai size.
+
+Để tránh phải đổi, khách nên so chiều cao với thông tin trên trang sản phẩm hoặc hỏi tư vấn trước khi mua.
+
+Ai trả phí vận chuyển khi đổi trả hàng
+
+- VeloTech trả phí nếu giao sai mẫu, sai size, sai màu, hoặc hàng bị lỗi hay hư hỏng khi vận chuyển.
+- Khách trả phí nếu đổi ý, chọn sai size hoặc muốn đổi sang mẫu khác.
+
+Trường hợp không được đổi trả hàng
+
+VeloTech không nhận đổi trả khi:
+
+- Quá 7 ngày kể từ ngày nhận hàng.
+- Hàng đã qua sử dụng, bị trầy, móp hoặc dính bẩn do người dùng.
+- Phụ tùng đã được lắp lên xe, trừ khi do lỗi của nhà sản xuất.
+- Thiếu phụ kiện, hộp, hoặc không có thông tin đơn hàng.
+
+Nếu sản phẩm có lỗi của nhà sản xuất sau thời gian này, khách vẫn được xem xét theo chính sách bảo hành.
+
+Hoàn tiền tại VeloTech mất bao lâu
+
+Sau khi VeloTech nhận lại và kiểm tra hàng, hoặc sau khi yêu cầu hủy đơn được chấp nhận, tiền được hoàn như sau:
+
+- Đơn trả bằng thẻ qua Stripe: hoàn về thẻ đã thanh toán, thường mất 5–10 ngày làm việc tùy ngân hàng.
+- Đơn COD: chuyển khoản vào tài khoản của khách trong 3–5 ngày làm việc.
+
+Nhân viên không yêu cầu khách cung cấp mật khẩu hay mã OTP để hoàn tiền.
+
+Thời gian bảo hành xe đạp và phụ tùng tại VeloTech
+
+Thời gian bảo hành tính từ ngày khách nhận hàng:
+
+- Khung xe: 24 tháng.
+- Phuộc, bộ phanh, bộ truyền động, ghi đông: 6 tháng.
+- Phụ tùng mua lẻ: 6 tháng, riêng bộ khung là 24 tháng.
+
+Nếu hãng có thời gian bảo hành dài hơn, khách được áp dụng theo hãng.
+
+Bảo hành VeloTech bao gồm những lỗi gì
+
+Bảo hành áp dụng cho lỗi vật liệu hoặc lỗi sản xuất khi khách sử dụng đúng cách, ví dụ:
+
+- Khung bị nứt mối hàn dù không va chạm.
+- Phanh dầu bị rò dầu do lỗi sản phẩm.
+- Bộ đề không hoạt động do lỗi linh kiện.
+
+VeloTech sẽ sửa hoặc thay bộ phận bị lỗi. Nếu không còn đúng mẫu, cửa hàng thay bằng loại tương đương sau khi thống nhất với khách.
+
+Trường hợp không được bảo hành
+
+VeloTech không bảo hành:
+
+- Hao mòn tự nhiên: lốp, săm, má phanh, xích, líp, dây cáp, tay nắm.
+- Hư hỏng do va chạm, tai nạn, chở quá tải hoặc dùng sai mục đích.
+- Hư hỏng do tự tháo lắp sai, tự hàn hoặc thay đổi kết cấu xe.
+- Rỉ sét, bạc màu do để ngoài mưa nắng hoặc không vệ sinh.
+
+Với các trường hợp này, khách có thể hỏi cửa hàng về việc sửa chữa có tính phí.
+
+Cách yêu cầu bảo hành tại VeloTech
+
+1. Gọi hotline 1900 1895 hoặc gửi email đến VeloTech@kinhdoanh.com.
+2. Cung cấp mã đơn hàng, số điện thoại, ảnh hoặc video lỗi.
+3. Mang xe đến 10/3 Hải Sơn, hoặc gửi hàng theo hướng dẫn của nhân viên.
+4. Cửa hàng kiểm tra và báo kết quả trong 3–5 ngày làm việc.
+
+Nếu cần đặt linh kiện từ hãng, thời gian có thể lâu hơn và cửa hàng sẽ báo trước. Khách nên ngừng đi xe nếu lỗi liên quan đến phanh, khung, phuộc hoặc ghi đông.
+
+Kiểm tra xe đạp trước mỗi lần đi
+
+Khách kiểm tra nhanh trong 1 phút:
+
+- Lốp: đủ hơi, không nứt, không dính vật nhọn.
+- Phanh: bóp cả hai tay phanh, xe phải dừng chắc.
+- Xích: không khô, không rỉ, không bị tuột.
+- Bánh xe và ghi đông: khóa chặt, không lung lay.
+- Xe gấp: các khóa gấp đã cài hết.
+
+Nếu phanh yếu hoặc ghi đông lỏng, không nên đi cho đến khi sửa xong.
+
+Lịch bảo dưỡng xe đạp định kỳ
+
+- Mỗi tuần: kiểm tra hơi lốp, lau xe.
+- Mỗi 2–4 tuần: vệ sinh và tra dầu xích.
+- Mỗi 3 tháng: kiểm tra má phanh, dây cáp, độ mòn của xích và siết lại ốc.
+- Mỗi 6–12 tháng: mang xe đến thợ để kiểm tra toàn bộ, gồm trục bánh, trục giữa và cổ phuộc.
+
+Khách đi mưa, đi đường bùn hoặc đi nhiều hơn 100 km mỗi tuần nên bảo dưỡng thường xuyên hơn.
+
+Cách vệ sinh và tra dầu xích xe đạp
+
+1. Lau bụi trên xích bằng khăn khô.
+2. Dùng dung dịch tẩy dầu chuyên dụng, chải sạch xích và líp.
+3. Lau khô hoàn toàn.
+4. Nhỏ một giọt dầu xích vào từng mắt, quay bàn đạp vài vòng.
+5. Chờ vài phút rồi lau hết dầu thừa bên ngoài.
+
+Không để dầu dính vào đĩa phanh, má phanh hoặc vành xe, vì sẽ làm mất lực phanh.
+
+Bơm lốp xe đạp bao nhiêu là đúng
+
+Áp suất đúng được in trên thành lốp, thường có mức thấp nhất và cao nhất. Khách bơm trong khoảng này và không vượt quá mức cao nhất của lốp hoặc của vành. Lốp nhỏ của xe đua cần bơm căng hơn lốp to của xe địa hình.
+
+Người nặng hoặc chở đồ nên bơm gần mức cao. Đi đường trơn, đường đất có thể bơm thấp hơn một chút nhưng vẫn trong khoảng cho phép.
+
+Bảo quản xe đạp khi đi mưa hoặc để lâu không dùng
+
+Sau khi đi mưa, khách rửa nhẹ bằng nước sạch, lau khô rồi tra lại dầu xích. Không xịt nước áp lực mạnh vào trục bánh, trục giữa và cổ phuộc.
+
+Khi để lâu, đặt xe nơi khô ráo, tránh nắng, bơm lốp vừa đủ và kiểm tra lại hơi mỗi tháng. Trước khi đi lại, cần kiểm tra phanh, lốp và xích.
+
+
+----------------------------------------
+
