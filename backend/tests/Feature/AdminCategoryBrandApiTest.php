@@ -140,6 +140,50 @@ class AdminCategoryBrandApiTest extends TestCase
             ->assertJsonPath('data.slug', 'test-custom');
     }
 
+    public static function catalogNameCases(): array
+    {
+        return [
+            'thêm danh mục' => ['categories', false],
+            'sửa danh mục' => ['categories', true],
+            'thêm hãng' => ['brands', false],
+            'sửa hãng' => ['brands', true],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogNameCases')]
+    public function test_rejects_duplicate_name_even_with_another_slug(string $table, bool $editing): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $url = "/api/admin/{$table}";
+        $extra = $table === 'categories' ? ['type' => 'bicycle', 'is_active' => false] : [];
+        DB::table($table)->insert(['name' => 'TEST-Đường   Phố', 'slug' => 'test-original'] + $extra);
+        $id = DB::table($table)->insertGetId(['name' => 'TEST-Khác', 'slug' => 'test-other'] + $extra);
+
+        foreach (['TEST-Đường   Phố', '  test-đƯỜNG phố  ', "TEST-Đường\tPhố"] as $name) {
+            $payload = ['name' => $name, 'slug' => 'test-new'] + $extra;
+            $response = $editing
+                ? $this->putJson("{$url}/{$id}", $payload)
+                : $this->postJson($url, $payload);
+            $response->assertUnprocessable()->assertJsonValidationErrors('name');
+        }
+
+        $this->assertDatabaseCount($table, 2);
+        $this->assertDatabaseHas($table, ['id' => $id, 'name' => 'TEST-Khác', 'slug' => 'test-other']);
+    }
+
+    public function test_catalog_name_check_ignores_current_id_and_keeps_tables_and_accents_separate(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach (['categories', 'brands'] as $table) {
+            $url = "/api/admin/{$table}";
+            $extra = $table === 'categories' ? ['type' => 'accessory'] : [];
+            $id = $this->postJson($url, ['name' => 'TEST-Đá', 'slug' => 'test-da'] + $extra)
+                ->assertCreated()->json('data.id');
+            $this->putJson("{$url}/{$id}", ['name' => 'TEST-ĐÁ', 'slug' => 'test-da'])->assertOk();
+            $this->postJson($url, ['name' => 'TEST-Đà', 'slug' => 'test-da-2'] + $extra)->assertCreated();
+        }
+    }
+
     public function test_category_rejects_duplicate_slug(): void
     {
         Category::create([

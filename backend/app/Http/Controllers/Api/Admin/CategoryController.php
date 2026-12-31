@@ -73,6 +73,8 @@ class CategoryController extends Controller
             return $this->slugErrorResponse('Đường dẫn (slug) đã tồn tại, vui lòng chọn tên hoặc slug khác.');
         }
 
+        CatalogName::ensureAvailable(new Category(), $validated['name']);
+
         $category = Category::create([
             'name' => trim($validated['name']),
             'slug' => $slug,
@@ -120,6 +122,8 @@ class CategoryController extends Controller
         if ($slugExists) {
             return $this->slugErrorResponse('Đường dẫn (slug) đã tồn tại, vui lòng chọn tên hoặc slug khác.');
         }
+
+        CatalogName::ensureAvailable($category, $newName);
 
         // Sản phẩm ngừng bán vẫn thuộc danh mục và có thể được mở bán lại.
         $productsCount = DB::table('products')

@@ -65,6 +65,8 @@ class BrandController extends Controller
             return $this->slugErrorResponse('Đường dẫn (slug) đã tồn tại, vui lòng chọn tên hoặc slug khác.');
         }
 
+        CatalogName::ensureAvailable(new Brand(), $validated['name']);
+
         $logoPath = null;
         if ($request->hasFile('logo')) {
             $storedPath = $request->file('logo')->store('brands', 'public');
@@ -121,6 +123,8 @@ class BrandController extends Controller
         if ($slugExists) {
             return $this->slugErrorResponse('Đường dẫn (slug) đã tồn tại, vui lòng chọn tên hoặc slug khác.');
         }
+
+        CatalogName::ensureAvailable($brand, $newName);
 
         $oldLogo = $brand->logo;
         $shouldDeleteOldLogo = false;

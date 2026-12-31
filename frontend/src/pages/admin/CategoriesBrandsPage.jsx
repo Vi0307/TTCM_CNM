@@ -38,6 +38,12 @@ const EMPTY_BRAND_FORM = {
   removeLogo: false,
 };
 
+function hasDuplicateName(items, name, editingId) {
+  const normalize = (value) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const target = normalize(name);
+  return items.some((item) => item.id !== editingId && normalize(item.name) === target);
+}
+
 // Gom thông báo lỗi chung và lỗi từng trường từ phản hồi Axios/Laravel (422, 401, 403, mất mạng...).
 function parseApiError(error, fallbackMessage) {
   if (!error?.response) {
@@ -339,6 +345,10 @@ function CategoriesBrandsPage() {
       setFieldErrors({ name: 'Vui lòng nhập tên danh mục.' });
       return;
     }
+    if (hasDuplicateName(categories, categoryForm.name, drawerState.editingId)) {
+      setFieldErrors({ name: 'Tên danh mục đã tồn tại.' });
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -417,6 +427,10 @@ function CategoriesBrandsPage() {
 
     if (!brandForm.name.trim()) {
       setFieldErrors({ name: 'Vui lòng nhập tên hãng.' });
+      return;
+    }
+    if (hasDuplicateName(brands, brandForm.name, drawerState.editingId)) {
+      setFieldErrors({ name: 'Tên thương hiệu đã tồn tại.' });
       return;
     }
 
