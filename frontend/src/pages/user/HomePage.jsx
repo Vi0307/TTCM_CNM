@@ -122,6 +122,7 @@ function HomePage() {
   const [isLoading, setIsLoading] = useState(!initialCache);
   const [apiError, setApiError] = useState('');
   const [addedHomeId, setAddedHomeId] = useState(null);
+  const [addError, setAddError] = useState('');
   const addItem = useCartStore((state) => state.addItem);
 
   useEffect(() => {
@@ -297,18 +298,20 @@ function HomePage() {
                           type="button"
                           className="home-add-cart-btn"
                           onClick={async () => {
-                            await addItem({
+                            const message = await addItem({
                               product_id: bike.id,
                               quantity: 1,
                             });
+                            setAddError(message);
                             setAddedHomeId(`bike-${bike.id}`);
                           }}
                         >
-                          {addedHomeId === `bike-${bike.id}`
+                          {!addError && addedHomeId === `bike-${bike.id}`
                             ? 'Đã thêm vào giỏ ✓'
                             : 'Thêm vào giỏ'}
                         </button>
-                        {addedHomeId === `bike-${bike.id}` && (
+                        {addedHomeId === `bike-${bike.id}` && addError && <span role="alert">{addError}</span>}
+                        {!addError && addedHomeId === `bike-${bike.id}` && (
                           <Link to="/cart" className="home-view-cart-link">
                             Xem giỏ hàng
                           </Link>
@@ -366,18 +369,20 @@ function HomePage() {
                         type="button"
                         className="home-add-cart-btn"
                         onClick={async () => {
-                          await addItem({
+                          const message = await addItem({
                             product_id: item.id,
                             quantity: 1,
                           });
+                          setAddError(message);
                           setAddedHomeId(`acc-${item.id}`);
                         }}
                       >
-                        {addedHomeId === `acc-${item.id}`
+                        {!addError && addedHomeId === `acc-${item.id}`
                           ? 'Đã thêm vào giỏ ✓'
                           : 'Thêm vào giỏ'}
                       </button>
-                      {addedHomeId === `acc-${item.id}` && (
+                      {addedHomeId === `acc-${item.id}` && addError && <span role="alert">{addError}</span>}
+                      {!addError && addedHomeId === `acc-${item.id}` && (
                         <Link to="/cart" className="home-view-cart-link">
                           Xem giỏ hàng
                         </Link>

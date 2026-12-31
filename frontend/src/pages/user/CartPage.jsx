@@ -59,11 +59,11 @@ function CartPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!hasLoaded) {
-      fetchCart();
-    }
-  }, [hasLoaded, fetchCart]);
+    // UserLayout tải giỏ lần đầu. Khi quay lại trang, kiểm tra lại hàng đã lưu trong bộ nhớ.
+    if (useCartStore.getState().hasLoaded) fetchCart();
+  }, [fetchCart]);
 
+  const checkoutBlocked = isLoading || !items.length || items.some((item) => item.unavailable_reason);
   const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalAmount = items.reduce(
     (sum, item) => sum + getItemUnitPrice(item) * item.quantity,
@@ -71,7 +71,7 @@ function CartPage() {
   );
 
   function handleCheckout() {
-    if (items.length === 0) return;
+    if (checkoutBlocked) return;
     navigate('/checkout');
   }
 
@@ -116,7 +116,7 @@ function CartPage() {
                   const unitPrice = getItemUnitPrice(item);
                   const lineTotal = unitPrice * item.quantity;
                   const variantLabel = formatVariantLabel(item.variant);
-                  const maxStock = item.variant?.stock ?? 99;
+                  const maxStock = Math.min(item.variant?.stock ?? 99, 99);
 
                   return (
                     <li key={item.id} className="cart-item-row">
@@ -126,6 +126,7 @@ function CartPage() {
 
                       <div className="cart-item-info">
                         <h2 className="cart-item-name">{item.product.name}</h2>
+                        {item.unavailable_reason && <p role="alert">{item.unavailable_reason}</p>}
                         {variantLabel && (
                           <p className="cart-item-variant">{variantLabel}</p>
                         )}
@@ -142,7 +143,7 @@ function CartPage() {
                           type="button"
                           className="cart-qty-btn"
                           aria-label="Giảm số lượng"
-                          disabled={item.quantity <= 1}
+                          disabled={!item.can_change_quantity || item.quantity <= 1}
                           onClick={() => decrementQuantity(item.id)}
                         >
                           −
@@ -152,7 +153,7 @@ function CartPage() {
                           type="button"
                           className="cart-qty-btn"
                           aria-label="Tăng số lượng"
-                          disabled={item.quantity >= maxStock}
+                          disabled={!item.can_change_quantity || item.quantity >= maxStock}
                           onClick={() => incrementQuantity(item.id)}
                         >
                           +
@@ -194,7 +195,7 @@ function CartPage() {
               <button
                 type="button"
                 className="cart-checkout-btn"
-                disabled={items.length === 0}
+                disabled={checkoutBlocked}
                 onClick={handleCheckout}
               >
                 Đặt hàng

@@ -110,11 +110,11 @@ function CheckoutPage() {
   }, [stripeStatus, stripeSessionId, fetchCart]);
 
   useEffect(() => {
-    if (!hasLoaded) {
-      fetchCart();
-    }
-  }, [hasLoaded, fetchCart]);
+    // Khi truy cập trực tiếp, UserLayout đã tải giỏ lần đầu.
+    if (useCartStore.getState().hasLoaded) fetchCart();
+  }, [fetchCart]);
 
+  const blockedItem = items.find((item) => item.unavailable_reason);
   const totalAmount = items.reduce(
     (sum, item) => sum + getItemUnitPrice(item) * item.quantity,
     0
@@ -145,7 +145,7 @@ function CheckoutPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (items.length === 0 || isSubmitting) return;
+    if (items.length === 0 || isSubmitting || isLoading || blockedItem) return;
 
     const nextErrors = validate();
     if (Object.keys(nextErrors).length > 0) {
@@ -187,6 +187,7 @@ function CheckoutPage() {
         err?.response?.data?.message ||
           'Không thể tạo đơn hàng. Vui lòng thử lại.'
       );
+      if (err?.response?.status === 422 && !serverErrors) await fetchCart();
     } finally {
       setIsSubmitting(false);
     }
@@ -559,7 +560,11 @@ function CheckoutPage() {
                   </span>
                 </div>
 
-                {submitError && (
+                {blockedItem ? (
+                  <p className="checkout-submit-error" role="alert">
+                    {blockedItem.unavailable_reason} <Link to="/cart">Kiểm tra giỏ hàng</Link>
+                  </p>
+                ) : submitError && (
                   <p className="checkout-submit-error" role="alert">
                     {submitError}
                   </p>
@@ -568,7 +573,7 @@ function CheckoutPage() {
                 <button
                   type="submit"
                   className="checkout-submit-btn"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isLoading || Boolean(blockedItem)}
                 >
                   {isSubmitting
                     ? 'Đang xử lý...'

@@ -75,7 +75,9 @@ export const useCartStore = create((set, get) => ({
     const current = get().items.find((item) => item.id === itemId);
     if (!current || current.quantity <= 1) return;
 
-    const nextQty = current.quantity - 1;
+    // Kho có thể đã giảm nhiều hơn một chiếc từ lần khách thêm hàng.
+    const nextQty = Math.min(current.quantity - 1, current.variant?.stock ?? 99, 99);
+    if (nextQty < 1) return;
     set((state) => ({
       items: state.items.map((item) =>
         item.id === itemId ? { ...item, quantity: nextQty } : item
@@ -117,12 +119,11 @@ export const useCartStore = create((set, get) => ({
       if (data?.items) {
         set({ items: data.items, hasLoaded: true, error: '' });
       }
+      return '';
     } catch (err) {
-      set({
-        error:
-          err?.response?.data?.message ||
-          'Không thể thêm sản phẩm vào giỏ hàng.',
-      });
+      const message = err?.response?.data?.message || 'Không thể thêm sản phẩm vào giỏ hàng.';
+      set({ error: message });
+      return message;
     }
   },
 

@@ -33,20 +33,18 @@ class CartController extends Controller
             ], 422);
         }
 
-        $variant = null;
+        $query = DB::table('product_variants')
+            ->join('products', 'products.id', '=', 'product_variants.product_id')
+            ->whereNull('products.deleted_at')
+            ->where('products.is_active', true)
+            ->where('product_variants.is_active', true);
         if (!empty($validated['product_variant_id'])) {
-            $variant = DB::table('product_variants')
-                ->where('id', $validated['product_variant_id'])
-                ->where('is_active', true)
-                ->first();
+            $query->where('product_variants.id', $validated['product_variant_id']);
         } else {
-            $variant = DB::table('product_variants')
-                ->where('product_id', $validated['product_id'])
-                ->where('is_active', true)
-                ->orderByDesc('stock')
-                ->orderBy('id')
-                ->first();
+            $query->where('products.id', $validated['product_id'])
+                ->orderByDesc('product_variants.stock')->orderBy('product_variants.id');
         }
+        $variant = $query->first(['product_variants.id', 'product_variants.stock', 'products.name']);
 
         if (!$variant || (int) $variant->stock <= 0) {
             return response()->json([
@@ -63,8 +61,11 @@ class CartController extends Controller
             ->where('product_variant_id', $variant->id)
             ->first();
 
+        $newQty = (int) ($existing->quantity ?? 0) + $qtyToAdd;
+        if ($newQty > $variant->stock) {
+            return response()->json(['message' => "Sản phẩm \"{$variant->name}\" chỉ còn {$variant->stock} sản phẩm trong kho."], 422);
+        }
         if ($existing) {
-            $newQty = min((int) $variant->stock, (int) $existing->quantity + $qtyToAdd);
             DB::table('cart_items')
                 ->where('id', $existing->id)
                 ->update([
@@ -75,7 +76,7 @@ class CartController extends Controller
             DB::table('cart_items')->insert([
                 'cart_id' => $cartId,
                 'product_variant_id' => $variant->id,
-                'quantity' => min((int) $variant->stock, $qtyToAdd),
+                'quantity' => $newQty,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -96,9 +97,11 @@ class CartController extends Controller
 
         $item = DB::table('cart_items')
             ->join('product_variants', 'product_variants.id', '=', 'cart_items.product_variant_id')
+            ->join('products', 'products.id', '=', 'product_variants.product_id')
             ->where('cart_items.id', $id)
             ->where('cart_items.cart_id', $cartId)
-            ->select('cart_items.id', 'product_variants.stock')
+            ->select('cart_items.id', 'product_variants.stock', 'product_variants.is_active as variant_active',
+                'products.is_active as product_active', 'products.deleted_at', 'products.name as product_name')
             ->first();
 
         if (!$item) {
@@ -107,8 +110,11 @@ class CartController extends Controller
             ], 404);
         }
 
-        $maxStock = max(1, (int) $item->stock);
-        $newQty = min($maxStock, (int) $validated['quantity']);
+        $newQty = (int) $validated['quantity'];
+        $reason = $this->unavailableReason($item, $newQty);
+        if ($reason) {
+            return response()->json(['message' => $reason], 422);
+        }
 
         DB::table('cart_items')
             ->where('id', $item->id)
@@ -246,6 +252,18 @@ class CartController extends Controller
         }
     }
 
+    private function unavailableReason(object $item, int $quantity): ?string
+    {
+        if ($item->deleted_at || !$item->product_active || !$item->variant_active) {
+            return "Sản phẩm \"{$item->product_name}\" hoặc phân loại đã chọn đã ngừng bán. Vui lòng xóa món này khỏi giỏ.";
+        }
+        if ($quantity > $item->stock) {
+            return "Sản phẩm \"{$item->product_name}\" chỉ còn {$item->stock} sản phẩm trong kho.";
+        }
+
+        return null;
+    }
+
     private function buildCartPayload(int $cartId): array
     {
         $rows = DB::table('cart_items')
@@ -254,7 +272,7 @@ class CartController extends Controller
             ->join('categories', 'categories.id', '=', 'products.category_id')
             ->leftJoin('brands', 'brands.id', '=', 'products.brand_id')
             ->where('cart_items.cart_id', $cartId)
-            ->whereNull('products.deleted_at')
+            // Giữ cả món ngừng bán để khách thấy lý do và có thể tự xóa khỏi giỏ.
             ->orderBy('cart_items.id')
             ->select([
                 'cart_items.id',
@@ -263,6 +281,9 @@ class CartController extends Controller
                 'product_variants.size',
                 'product_variants.color',
                 'product_variants.stock',
+                'product_variants.is_active as variant_active',
+                'products.is_active as product_active',
+                'products.deleted_at',
                 'products.id as product_id',
                 'products.name as product_name',
                 'products.slug as product_slug',
@@ -315,6 +336,8 @@ class CartController extends Controller
                 'id' => (int) $row->id,
                 'product_variant_id' => (int) $row->product_variant_id,
                 'quantity' => $qty,
+                'unavailable_reason' => $this->unavailableReason($row, $qty),
+                'can_change_quantity' => !$row->deleted_at && $row->product_active && $row->variant_active && $row->stock > 0,
                 'product' => [
                     'id' => (int) $row->product_id,
                     'name' => $row->product_name,

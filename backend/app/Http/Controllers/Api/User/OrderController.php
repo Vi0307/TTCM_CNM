@@ -169,70 +169,15 @@ class OrderController extends Controller
 
         $userId = $this->resolveUserId($request);
 
-        $cart = DB::table('carts')->where('user_id', $userId)->first();
-        if (!$cart) {
-            return response()->json([
-                'message' => 'Giỏ hàng của bạn đang trống.',
-            ], 422);
-        }
-
-        $cartItems = DB::table('cart_items')
-            ->join('product_variants', 'product_variants.id', '=', 'cart_items.product_variant_id')
-            ->join('products', 'products.id', '=', 'product_variants.product_id')
-            ->where('cart_items.cart_id', $cart->id)
-            ->whereNull('products.deleted_at')
-            ->select([
-                'cart_items.id as cart_item_id',
-                'cart_items.product_variant_id',
-                'cart_items.quantity',
-                'product_variants.size',
-                'product_variants.color',
-                'product_variants.stock',
-                'products.name as product_name',
-                'products.price',
-                'products.sale_price',
-            ])
-            ->get();
-
-        if ($cartItems->isEmpty()) {
-            return response()->json([
-                'message' => 'Giỏ hàng của bạn đang trống.',
-            ], 422);
-        }
-
-        foreach ($cartItems as $item) {
-            if ((int) $item->stock < (int) $item->quantity) {
-                return response()->json([
-                    'message' => "Sản phẩm \"{$item->product_name}\" chỉ còn {$item->stock} sản phẩm trong kho.",
-                ], 422);
-            }
-        }
-
-        $now = now();
-        $total = 0;
-        $preparedItems = [];
-
-        foreach ($cartItems as $item) {
-            $price = (float) $item->price;
-            $salePrice = $item->sale_price !== null ? (float) $item->sale_price : null;
-            $unitPrice = ($salePrice !== null && $salePrice > 0 && $salePrice < $price)
-                ? $salePrice
-                : $price;
-            $qty = (int) $item->quantity;
-            $total += $unitPrice * $qty;
-
-            $preparedItems[] = [
-                'product_variant_id' => (int) $item->product_variant_id,
-                'product_name' => $item->product_name,
-                'size' => $item->size ?? '',
-                'color' => $item->color ?? '',
-                'price' => $unitPrice,
-                'quantity' => $qty,
-            ];
-        }
-
         try {
-            $result = DB::transaction(function () use ($request, $userId, $validated, $total, $preparedItems, $cart, $now) {
+            $result = DB::transaction(function () use ($request, $userId, $validated) {
+                // Hai lần bấm đặt hàng trên cùng giỏ phải lần lượt đọc lại các dòng còn trong giỏ.
+                $cart = DB::table('carts')->where('user_id', $userId)->lockForUpdate()->first();
+                if (!$cart) {
+                    throw new RuntimeException('Giỏ hàng của bạn đang trống.');
+                }
+                [$preparedItems, $total] = $this->prepareCart($cart->id);
+                $now = now();
                 $orderId = DB::table('orders')->insertGetId([
                     'user_id' => $userId,
                     'receiver_name' => trim($validated['receiver_name']),
@@ -328,6 +273,56 @@ class OrderController extends Controller
         return response()->json([
             'data' => $result,
         ], 201);
+    }
+
+    private function prepareCart(int $cartId): array
+    {
+        $items = DB::table('cart_items')->where('cart_id', $cartId)
+            ->orderBy('product_variant_id')->lockForUpdate()->get();
+        if ($items->isEmpty()) {
+            throw new RuntimeException('Giỏ hàng của bạn đang trống.');
+        }
+
+        // Khóa sản phẩm trước phân loại như khi Admin sửa. Không bỏ qua sản phẩm đã xóa mềm.
+        $ids = $items->pluck('product_variant_id');
+        $products = DB::table('products')->whereIn('id',
+            DB::table('product_variants')->select('product_id')->whereIn('id', $ids)
+        )->orderBy('id')->sharedLock()->get(['id', 'name', 'price', 'sale_price', 'is_active', 'deleted_at'])->keyBy('id');
+
+        // Các giỏ khác nhau luôn khóa cùng thứ tự và chỉ kiểm tra tồn kho sau khi đã lấy được khóa.
+        $variants = DB::table('product_variants')->whereIn('id', $ids)
+            ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+        $total = 0;
+        $preparedItems = [];
+        foreach ($items as $item) {
+            $variant = $variants->get($item->product_variant_id);
+            $product = $products->get($variant?->product_id);
+            if (!$product || !$variant) {
+                throw new RuntimeException('Có sản phẩm không còn tồn tại. Vui lòng kiểm tra lại giỏ hàng.');
+            }
+            if ($product->deleted_at || !$product->is_active || !$variant->is_active) {
+                throw new RuntimeException("Sản phẩm \"{$product->name}\" hoặc phân loại đã chọn đã ngừng bán. Vui lòng xóa món này khỏi giỏ.");
+            }
+            $qty = (int) $item->quantity;
+            if ($qty < 1 || $qty > $variant->stock) {
+                throw new RuntimeException("Sản phẩm \"{$product->name}\" chỉ còn {$variant->stock} sản phẩm trong kho.");
+            }
+            $price = (float) $product->price;
+            $sale = (float) $product->sale_price;
+            $unitPrice = $sale > 0 && $sale < $price ? $sale : $price;
+            $total += $unitPrice * $qty;
+            $preparedItems[] = [
+                'product_variant_id' => (int) $variant->id,
+                'product_name' => $product->name,
+                'size' => $variant->size ?? '',
+                'color' => $variant->color ?? '',
+                'price' => $unitPrice,
+                'quantity' => $qty,
+            ];
+        }
+
+        return [$preparedItems, $total];
     }
 
     /**

@@ -187,6 +187,7 @@ function ProductDetailPage() {
     if (!isAuthenticated) {
       setCartNotice({
         type: 'error',
+        requiresLogin: true,
         text: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.',
       });
       return;
@@ -194,14 +195,14 @@ function ProductDetailPage() {
 
     if (!activeVariant || activeVariant.stock <= 0) return;
 
-    await addItem({
+    const message = await addItem({
       product_variant_id: activeVariant.id,
       product_id: product.id,
       quantity,
     });
     setCartNotice({
-      type: 'success',
-      text: 'Đã thêm sản phẩm vào giỏ hàng.',
+      type: message ? 'error' : 'success',
+      text: message || 'Đã thêm sản phẩm vào giỏ hàng.',
     });
   }
 
@@ -460,7 +461,7 @@ function ProductDetailPage() {
                 {cartNotice.type === 'success' && (
                   <Link to="/cart">Xem giỏ hàng</Link>
                 )}
-                {cartNotice.type === 'error' && (
+                {cartNotice.requiresLogin && (
                   <Link to="/login">Đăng nhập ngay</Link>
                 )}
               </p>
