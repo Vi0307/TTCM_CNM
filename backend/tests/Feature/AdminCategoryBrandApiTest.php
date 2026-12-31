@@ -76,6 +76,54 @@ class AdminCategoryBrandApiTest extends TestCase
             ->assertStatus(403);
     }
 
+    public static function catalogLists(): array
+    {
+        return [['categories'], ['brands'], ['products']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogLists')]
+    public function test_catalog_search_treats_special_characters_literally(string $table): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach (['TEST-50%_!', 'TEST-500'] as $i => $name) {
+            $row = ['name' => $name, 'slug' => "test-slug-$i"];
+            $category = DB::table('categories')->insertGetId($row);
+            $brand = DB::table('brands')->insertGetId($row);
+            DB::table('products')->insert($row + [
+                'category_id' => $category, 'brand_id' => $brand, 'price' => 100000,
+            ]);
+        }
+        foreach (['%', '_', '!', '50%_!', 'SLUG-0'] as $term) {
+            $this->getJson("/api/admin/{$table}?search=".rawurlencode($term))
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'TEST-50%_!');
+        }
+        $this->getJson("/api/admin/{$table}?search=")->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogLists')]
+    public function test_catalog_rejects_invalid_search(string $table): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach (['search[]=x', 'search='.str_repeat('a', 256)] as $query) {
+            $this->getJson("/api/admin/{$table}?{$query}")
+                ->assertUnprocessable()->assertJsonValidationErrors('search');
+        }
+    }
+
+    public function test_category_validates_filters_and_keeps_zero_as_hidden(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $this->getJson('/api/admin/categories?type=wrong&is_active=abc')
+            ->assertUnprocessable()->assertJsonValidationErrors(['type', 'is_active']);
+        foreach ([0, 1] as $active) {
+            Category::create(['name' => "TEST-$active", 'slug' => "test-$active",
+                'type' => 'bicycle', 'is_active' => $active]);
+        }
+        $this->getJson('/api/admin/categories?type=bicycle&is_active=0')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'TEST-0');
+        $this->getJson('/api/admin/categories?is_active=')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_admin_can_crud_category_with_auto_slug_and_active_toggle(): void
     {
         // Thêm danh mục "Mũ bảo hiểm" là phụ kiện -> tự tạo slug tiếng Việt

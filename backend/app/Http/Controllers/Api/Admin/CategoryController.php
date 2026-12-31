@@ -16,6 +16,14 @@ class CategoryController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $filters = $request->validate([
+            'type' => ['nullable', Rule::in([Category::TYPE_BICYCLE, Category::TYPE_ACCESSORY])],
+            'is_active' => 'nullable|in:0,1,true,false',
+        ], [
+            'type.in' => 'Loại danh mục chỉ được là xe đạp hoặc phụ kiện.',
+            'is_active.in' => 'Trạng thái danh mục không hợp lệ.',
+        ]);
+
         $query = Category::query()
             ->select('categories.*')
             // Đếm số sản phẩm chưa xóa mềm bằng subquery vì chưa cần tạo model Product ở bước này.
@@ -26,22 +34,15 @@ class CategoryController extends Controller
                     ->whereNull('products.deleted_at'),
             ]);
 
-        if ($request->filled('type')) {
-            $query->where('type', $request->string('type')->toString());
+        if (isset($filters['type'])) {
+            $query->where('type', $filters['type']);
         }
 
-        if ($request->has('is_active') && $request->input('is_active') !== '') {
-            $query->where('is_active', filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN));
+        if (isset($filters['is_active'])) {
+            $query->where('is_active', $request->boolean('is_active'));
         }
 
-        if ($request->filled('search')) {
-            // Dùng LOWER(...) LIKE để chạy giống nhau trên cả PostgreSQL (máy chạy thật) và SQLite (khi chạy test).
-            $keyword = '%' . mb_strtolower(trim($request->string('search')->toString())) . '%';
-            $query->where(function ($subQuery) use ($keyword) {
-                $subQuery->whereRaw('LOWER(name) LIKE ?', [$keyword])
-                    ->orWhereRaw('LOWER(slug) LIKE ?', [$keyword]);
-            });
-        }
+        CatalogSearch::apply($query, $request);
 
         $categories = $query->orderBy('id')->get();
 

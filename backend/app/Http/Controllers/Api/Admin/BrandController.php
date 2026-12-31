@@ -26,14 +26,7 @@ class BrandController extends Controller
                     ->whereNull('products.deleted_at'),
             ]);
 
-        if ($request->filled('search')) {
-            // Dùng LOWER(...) LIKE để chạy giống nhau trên cả PostgreSQL và SQLite khi chạy test.
-            $keyword = '%' . mb_strtolower(trim($request->string('search')->toString())) . '%';
-            $query->where(function ($subQuery) use ($keyword) {
-                $subQuery->whereRaw('LOWER(name) LIKE ?', [$keyword])
-                    ->orWhereRaw('LOWER(slug) LIKE ?', [$keyword]);
-            });
-        }
+        CatalogSearch::apply($query, $request);
 
         $brands = $query->orderBy('id')->get();
 

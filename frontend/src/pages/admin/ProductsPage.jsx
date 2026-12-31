@@ -348,6 +348,7 @@ function ProductsPage() {
               </svg>
               <input
                 type="search"
+                maxLength={255}
                 className="admin-search-box__input"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}

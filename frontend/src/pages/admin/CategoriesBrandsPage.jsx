@@ -680,6 +680,7 @@ function CategoriesBrandsPage() {
                   type="search"
                   className="admin-search-box__input"
                   value={categorySearch}
+                maxLength={255}
                   onChange={(event) => setCategorySearch(event.target.value)}
                   placeholder="Tìm tên hoặc đường dẫn danh mục..."
                   aria-label="Tìm danh mục"
@@ -834,6 +835,7 @@ function CategoriesBrandsPage() {
                   type="search"
                   className="admin-search-box__input"
                   value={brandSearch}
+                maxLength={255}
                   onChange={(event) => setBrandSearch(event.target.value)}
                   placeholder="Tìm tên hoặc đường dẫn hãng..."
                   aria-label="Tìm hãng"
