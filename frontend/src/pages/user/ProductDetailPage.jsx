@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { findImageIndexForColor } from '../../utils/productImageColor.js';
 import { Link, useParams } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
-import { fetchProductDetail, getCachedProductDetail } from '../../api/productApi.js';
+import { fetchProductDetail } from '../../api/productApi.js';
 import {
   AccessorySvg,
   BikeSvg,
@@ -100,27 +100,21 @@ function ProductDetailPage() {
         setActiveImageIndex(findImageIndexForColor(imgs, initColor, variants));
       };
 
-      const cached = getCachedProductDetail(slug);
-      if (cached) {
-        setError('');
-        setCartNotice({ type: '', text: '' });
-        applyDetail(cached);
-        setIsLoading(false);
-        return;
-      }
-
       try {
         setIsLoading(true);
+        setDetail(null);
         setError('');
         setCartNotice({ type: '', text: '' });
         const data = await fetchProductDetail(slug, controller.signal);
         applyDetail(data);
       } catch (err) {
         if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') {
-          setError('Không tìm thấy sản phẩm hoặc lỗi kết nối máy chủ.');
+          setError(err.response?.status === 404
+            ? 'Không tìm thấy sản phẩm.'
+            : 'Không tìm thấy sản phẩm hoặc lỗi kết nối máy chủ.');
         }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
