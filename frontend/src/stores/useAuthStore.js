@@ -1,6 +1,23 @@
 import { create } from 'zustand';
 import { authApi } from '../api/auth';
 
+export function handleLockedAccount(error) {
+  if (error.response?.status !== 403 || error.response.data?.code !== 'account_locked') {
+    return false;
+  }
+
+  // Phản hồi muộn của phiên cũ không được đăng xuất tài khoản vừa đăng nhập.
+  const token = localStorage.getItem('auth_token') || localStorage.getItem('token') || localStorage.getItem('access_token');
+  if (!token || error.config?.headers?.Authorization !== `Bearer ${token}`) return true;
+
+  localStorage.removeItem('auth_token');
+  localStorage.removeItem('token');
+  localStorage.removeItem('access_token');
+  useAuthStore.setState({ user: null, token: null, loading: false });
+  window.location.replace('/login?error=account_locked');
+  return true;
+}
+
 const useAuthStore = create((set) => ({
   user: null,
   token: localStorage.getItem('auth_token') || null,
@@ -26,9 +43,11 @@ const useAuthStore = create((set) => ({
     set({ loading: true });
     try {
       const { data } = await authApi.me();
+      if (localStorage.getItem('auth_token') !== token) return null;
       set({ user: data.user, loading: false });
       return data.user;
-    } catch {
+    } catch (error) {
+      if (handleLockedAccount(error)) return null;
       localStorage.removeItem('auth_token');
       set({ user: null, token: null, loading: false });
       return null;
