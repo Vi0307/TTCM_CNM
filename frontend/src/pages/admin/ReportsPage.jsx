@@ -113,7 +113,8 @@ function ReportTable({ tab, rows, fromSearch }) {
 
 export default function ReportsPage() {
   const [params, setParams] = useSearchParams();
-  const tab = Object.hasOwn(tabs, params.get('tab')) ? params.get('tab') : 'revenue';
+  const requestedTab = params.get('tab') ?? 'revenue';
+  const tab = Object.hasOwn(tabs, requestedTab) ? requestedTab : 'revenue';
   const stock = tab === 'stock';
   const payments = tab === 'payments';
   const statuses = stock ? stockFilters : payments ? PAYMENT_STATUS_META : ORDER_STATUS_META;
@@ -121,7 +122,7 @@ export default function ReportsPage() {
   const monthStart = today.slice(0, 8) + '01';
   const from = params.get('from') ?? monthStart;
   const to = params.get('to') ?? today;
-  const search = params.get('search') || '';
+  const search = (params.get('search') || '').trim();
   const status = params.get('status') || '';
   const method = params.get('method') || '';
   const brand = params.get('brand_id') || '';
@@ -133,7 +134,8 @@ export default function ReportsPage() {
     ['month', 'Tháng này', monthStart],
   ];
   const period = params.get('period') || (from === monthStart && to === today ? 'month' : '');
-  const page = Number(params.get('page')) || 1;
+  // Gửi nguyên giá trị cho API kiểm tra, tránh biến page=abc hoặc page=0 thành trang 1.
+  const page = params.get('page') ?? '1';
   const fromSearch = queryStringWithDates(params, stock, from, to);
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState(null);
@@ -143,7 +145,15 @@ export default function ReportsPage() {
   useEffect(() => setDraft(search), [search, tab]);
   const query = params.toString();
   const key = [query, refresh, today].join('|');
-  const invalid = !stock && (!from || !to || from > to);
+  let filterError = '';
+  if (requestedTab !== tab) {
+    filterError = 'Loại báo cáo không hợp lệ.';
+  } else if (tab === 'revenue' && status) {
+    filterError = 'Báo cáo doanh thu không có bộ lọc trạng thái.';
+  } else if (!stock && (!from || !to || from > to)) {
+    filterError = 'Chọn đủ hai ngày và đảm bảo ngày kết thúc không trước ngày bắt đầu.';
+  }
+  const invalid = Boolean(filterError);
   const current = result?.key === key ? result : null;
   const loading = !invalid && !current;
 
@@ -171,7 +181,7 @@ export default function ReportsPage() {
     axiosClient.get('/admin/reports', { params: filters, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
-        if (page > data.meta.last_page) {
+        if (Number(page) > data.meta.last_page) {
           const next = new URLSearchParams(query);
           next.set('page', data.meta.last_page);
           setParams(next, { replace: true });
@@ -181,7 +191,8 @@ export default function ReportsPage() {
       })
       .catch(error => {
         if (!controller.signal.aborted) {
-          setResult({ key, error: parseOrderApiError(error, 'Không thể tải báo cáo.') });
+          setResult({ key, error: parseOrderApiError(error, 'Không thể tải báo cáo.'),
+            invalidFilter: error.response?.status === 422 });
         }
       });
     return () => controller.abort();
@@ -189,6 +200,16 @@ export default function ReportsPage() {
 
   const data = current?.data;
   const options = result?.data?.options;
+  // URL cũ có thể chứa mã hãng, danh mục đã xóa hoặc không khớp loại đang chọn.
+  if (current?.invalidFilter) {
+    filterError = current.error;
+  } else if (stock && data) {
+    if (brand && !options.brands.some(b => String(b.id) === brand)) {
+      filterError = 'Hãng không tồn tại.';
+    } else if (category && !options.categories.some(c => String(c.id) === category && (!type || c.type === type))) {
+      filterError = 'Danh mục không tồn tại hoặc không khớp loại sản phẩm.';
+    }
+  }
   const counts = data?.summary?.counts || {};
   const reload = () => {
     setExportError('');
@@ -227,7 +248,7 @@ export default function ReportsPage() {
           <button className="admin-btn admin-btn--secondary" disabled={loading || invalid} onClick={reload}>Tải lại</button>
           <button className="admin-btn admin-btn--primary" onClick={exportReport}
             title={draft.trim() !== search ? 'Bấm Tìm để áp dụng từ khóa trước khi xuất' : 'Xuất tất cả các trang theo bộ lọc'}
-            disabled={exporting || invalid || !data?.meta.total || draft.trim() !== search}>
+            disabled={exporting || Boolean(filterError) || !data?.meta.total || draft.trim() !== search}>
             {exporting ? 'Đang xuất…' : 'Xuất CSV'}
           </button>
         </div>
@@ -236,7 +257,7 @@ export default function ReportsPage() {
       <nav aria-label="Loại báo cáo">
         {Object.entries(tabs).map(([id, label]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => {
-            if (id !== tab) change({ tab: id, search: '', status: '', method: '', type: '', brand_id: '', category_id: '' });
+            if (id !== requestedTab) change({ tab: id, search: '', status: '', method: '', type: '', brand_id: '', category_id: '' });
           }}>{label}</button>
         ))}
       </nav>
@@ -312,7 +333,7 @@ export default function ReportsPage() {
         {draft.trim() !== search && <p>Nhấn Tìm để áp dụng từ khóa trước khi xuất báo cáo.</p>}
         <p>{descriptions[tab]}{!stock && ' Giờ Việt Nam (UTC+7).'}</p>
       </section>
-      {invalid ? <p role="alert">Chọn đủ hai ngày và đảm bảo ngày kết thúc không trước ngày bắt đầu.</p>
+      {filterError ? <p role="alert">{filterError} Vui lòng sửa bộ lọc hoặc bấm “Xóa lọc”.</p>
         : loading ? <p role="status">Đang tải báo cáo…</p>
         : current.error ? <p role="alert">{current.error} <button onClick={reload}>Thử lại</button></p>
         : (

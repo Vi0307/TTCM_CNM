@@ -10,21 +10,22 @@ use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ReportController extends Controller
 {
     public function index(Request $request): JsonResponse|StreamedResponse
     {
-        $filters = $request->validate([
+        $validator = Validator::make($request->all(), [
             'tab' => 'sometimes|in:revenue,orders,payments,stock',
-            'from' => 'required_unless:tab,stock|date_format:Y-m-d',
-            'to' => 'required_unless:tab,stock|date_format:Y-m-d|after_or_equal:from',
+            'from' => 'bail|required_unless:tab,stock|date_format:Y-m-d|after_or_equal:0001-01-01',
+            'to' => 'bail|required_unless:tab,stock|date_format:Y-m-d|after_or_equal:from',
             'format' => 'sometimes|in:csv',
-            'brand_id' => 'sometimes|integer|min:1',
-            'category_id' => 'sometimes|integer|min:1',
+            'brand_id' => 'bail|sometimes|integer|min:1',
+            'category_id' => 'bail|sometimes|integer|min:1',
             'type' => 'sometimes|in:bicycle,accessory',
-            'page' => 'sometimes|integer|min:1|max:1000000',
-            'search' => 'nullable|string|max:100',
+            'page' => 'bail|sometimes|integer|min:1|max:1000000',
+            'search' => 'bail|nullable|string|max:100',
             'method' => 'sometimes|in:cod,stripe',
             'status' => match ($request->query('tab')) {
                 'payments' => 'sometimes|in:pending,paid,failed,cancelled,refunded',
@@ -32,11 +33,29 @@ class ReportController extends Controller
                 default => 'sometimes|in:pending,confirmed,shipping,completed,cancelled',
             },
         ], [
+            'tab.in' => 'Loại báo cáo không hợp lệ.',
+            'from.date_format' => 'Ngày bắt đầu không hợp lệ.',
+            'from.after_or_equal' => 'Ngày bắt đầu không hợp lệ.',
+            'to.date_format' => 'Ngày kết thúc không hợp lệ.',
             'to.after_or_equal' => 'Ngày kết thúc phải từ ngày bắt đầu trở đi.',
             'from.required_unless' => 'Vui lòng chọn ngày bắt đầu.',
             'to.required_unless' => 'Vui lòng chọn ngày kết thúc.',
+            'format.in' => 'Định dạng xuất không hợp lệ.',
+            'brand_id.*' => 'Hãng không hợp lệ.',
+            'category_id.*' => 'Danh mục không hợp lệ.',
+            'type.in' => 'Loại sản phẩm không hợp lệ.',
+            'page.*' => 'Số trang phải là số nguyên từ 1 đến 1000000.',
+            'search.string' => 'Từ khóa phải là chuỗi ký tự.',
+            'search.max' => 'Từ khóa không được quá 100 ký tự.',
+            'method.in' => 'Phương thức thanh toán không hợp lệ.',
+            'status.in' => 'Trạng thái không hợp lệ.',
         ]);
 
+        // Tránh phần tóm tắt tiếng Anh mặc định khi URL có nhiều lỗi cùng lúc.
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+        $filters = $validator->validated();
         $tab = $filters['tab'] ?? 'revenue';
         $term = trim($filters['search'] ?? '');
         $status = $filters['status'] ?? null;
@@ -177,7 +196,9 @@ class ReportController extends Controller
                 ? CarbonImmutable::parse($value, 'UTC')->setTimezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') : '';
             $file = fopen('php://output', 'w');
             fwrite($file, "\xEF\xBB\xBF"); // Giữ dấu tiếng Việt khi mở bằng Excel.
-            fputcsv($file, $headers, ',', '"', '');
+            // Excel trên máy demo dùng dấu chấm phẩy khi mở trực tiếp file CSV.
+            $separator = ';';
+            fputcsv($file, $headers, $separator, '"', '');
             foreach ($query->cursor() as $row) {
                 $values = match ($tab) {
                     'stock' => [$row->id, $row->name, $row->brand, $row->type === 'bicycle' ? 'Xe đạp' : 'Phụ kiện',
@@ -194,7 +215,7 @@ class ReportController extends Controller
                         $values[$i] = "'".$value;
                     }
                 }
-                fputcsv($file, $values, ',', '"', '');
+                fputcsv($file, $values, $separator, '"', '');
             }
             fclose($file);
         }, "bao-cao-$tab.csv", ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
