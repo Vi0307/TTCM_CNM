@@ -44,6 +44,7 @@ function ProductsPage() {
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
   const [addedId, setAddedId] = useState(null);
+  const [addError, setAddError] = useState('');
   const addItem = useCartStore((state) => state.addItem);
 
   const [products, setProducts] = useState([]);
@@ -378,20 +379,22 @@ function ProductsPage() {
                           className="catalog-add-cart-btn"
                           disabled={item.stock <= 0}
                           onClick={async () => {
-                            await addItem({
+                            const message = await addItem({
                               product_id: item.id,
                               quantity: 1,
                             });
+                            setAddError(message);
                             setAddedId(item.id);
                           }}
                         >
                           {item.stock <= 0
                             ? 'Hết hàng'
-                            : addedId === item.id
+                            : !addError && addedId === item.id
                               ? 'Đã thêm vào giỏ ✓'
                               : 'Thêm vào giỏ'}
                         </button>
-                        {addedId === item.id && (
+                        {addedId === item.id && addError && <span role="alert">{addError}</span>}
+                        {!addError && addedId === item.id && (
                           <Link to="/cart" className="catalog-view-cart-link">
                             Xem giỏ hàng
                           </Link>
