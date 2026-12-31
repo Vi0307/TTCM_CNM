@@ -196,6 +196,8 @@ function ProductFormPage() {
 
   // Trạng thái lưu, lỗi, hộp thoại xác nhận và toast
   const [formError, setFormError] = useState('');
+  const [versionConflict, setVersionConflict] = useState(false);
+  const versionRef = useRef(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [toast, setToast] = useState({ message: '', type: 'success' });
@@ -237,6 +239,8 @@ function ProductFormPage() {
     let active = true;
     setLoadingPage(true);
     setLoadError('');
+    setFormError('');
+    setVersionConflict(false);
 
     const requests = [getAdminCategories(), getAdminBrands()];
     if (isEdit) {
@@ -250,6 +254,7 @@ function ProductFormPage() {
         setBrands(brandList);
 
         if (isEdit && product) {
+          versionRef.current = product.version;
           const loadedInfo = {
             name: product.name || '',
             slug: product.slug || '',
@@ -775,8 +780,15 @@ function ProductFormPage() {
       errors.variants = 'Sản phẩm phải có ít nhất 1 phân loại.';
     }
 
+    const seenIds = new Set();
     const seenPairs = new Set();
     variants.forEach((v, index) => {
+      if (v.id != null) {
+        if (seenIds.has(String(v.id))) {
+          errors[`variants.${index}.id`] = 'Không được gửi trùng mã phân loại.';
+        }
+        seenIds.add(String(v.id));
+      }
       const stockNum = Number(v.stock);
       if (
         v.stock === '' ||
@@ -830,7 +842,7 @@ function ProductFormPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSaving || imageActionBusy) return;
+    if (isSaving || imageActionBusy || versionConflict) return;
 
     setFormError('');
     setFieldErrors({});
@@ -870,7 +882,7 @@ function ProductFormPage() {
     setIsSaving(true);
     try {
       if (isEdit) {
-        const result = await updateAdminProduct(id, payload);
+        const result = await updateAdminProduct(id, { ...payload, version: versionRef.current });
         skipLeaveGuardRef.current = true;
         navigate('/admin/products', {
           state: {
@@ -927,6 +939,7 @@ function ProductFormPage() {
       });
     } catch (error) {
       const parsed = parseApiError(error, 'Không thể lưu sản phẩm.');
+      setVersionConflict(error.response?.status === 409 || Boolean(parsed.fieldErrors.version));
       setFieldErrors(parsed.fieldErrors);
       setFormError(parsed.message);
     } finally {
@@ -994,7 +1007,7 @@ function ProductFormPage() {
             type="submit"
             form="admin-product-form"
             className="admin-btn admin-btn--primary"
-            disabled={isSaving || imageActionBusy}
+            disabled={isSaving || imageActionBusy || versionConflict}
           >
             {isSaving
               ? uploadProgress
@@ -1008,6 +1021,16 @@ function ProductFormPage() {
       {formError && (
         <div className="product-form-alert product-form-alert--error" role="alert">
           {formError}
+          {versionConflict && (
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              disabled={imageActionBusy}
+              onClick={() => setPendingNavPath(location.pathname)}
+            >
+              Tải lại sản phẩm
+            </button>
+          )}
         </div>
       )}
 
@@ -1473,7 +1496,7 @@ function ProductFormPage() {
               </thead>
               <tbody>
                 {variants.map((variant, index) => {
-                  const rowError = fieldErrors[`variants.${index}`];
+                  const rowError = fieldErrors[`variants.${index}.id`] || fieldErrors[`variants.${index}`];
                   return (
                     <tr
                       key={variant.uid}
@@ -1741,7 +1764,11 @@ function ProductFormPage() {
           const target = pendingNavPath;
           setPendingNavPath(null);
           skipLeaveGuardRef.current = true;
-          navigate(target);
+          if (target === location.pathname) {
+            window.location.reload();
+          } else {
+            navigate(target);
+          }
         }}
       />
 

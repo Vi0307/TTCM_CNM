@@ -57,6 +57,7 @@ class ProductController extends Controller
             ->with([
                 'category:id,name,slug,type',
                 'brand:id,name,slug,logo',
+                'variants',
             ]);
 
         CatalogSearch::apply($query, $request);
@@ -74,6 +75,11 @@ class ProductController extends Controller
         }
 
         $paginator = $query->orderByDesc('products.id')->paginate($perPage);
+        foreach ($paginator->items() as $product) {
+            // Nút bật/tắt nhanh cũng cần phiên bản, nhưng bảng không cần từng dòng phân loại.
+            $product->setAttribute('version', $this->productVersion($product));
+            $product->unsetRelation('variants');
+        }
 
         return response()->json([
             'data' => $paginator->items(),
@@ -159,7 +165,7 @@ class ProductController extends Controller
             return $product;
         });
 
-        $product->load([
+        $product->refresh()->load([
             'category:id,name,slug,type',
             'brand:id,name,slug,logo',
             'variants',
@@ -176,6 +182,7 @@ class ProductController extends Controller
     public function update(Request $request, Product $product): JsonResponse
     {
         $validated = $request->validate([
+            'version' => ['required', 'string', 'size:64'],
             'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
             'brand_id' => ['sometimes', 'required', 'integer', 'exists:brands,id'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
@@ -188,7 +195,7 @@ class ProductController extends Controller
             'is_featured' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'variants' => ['sometimes', 'required', 'array', 'min:1'],
-            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.id' => ['nullable', 'integer', 'min:1', 'distinct'],
             'variants.*.size' => ['nullable', 'string', 'max:50'],
             'variants.*.color' => ['nullable', 'string', 'max:50'],
             'variants.*.stock' => ['required', 'integer', 'min:0'],
@@ -197,6 +204,22 @@ class ProductController extends Controller
             'variants.*.is_active' => ['sometimes', 'boolean'],
         ], $this->validationMessages());
 
+        return DB::transaction(function () use ($product, $validated) {
+            // Đọc lại sau khi khóa: khách có thể vừa mua hàng mà updated_at của sản phẩm không đổi.
+            $locked = Product::lockForUpdate()->findOrFail($product->id);
+            $locked->setRelation('variants', $locked->variants()->lockForUpdate()->get());
+            if ($validated['version'] !== $this->productVersion($locked)) {
+                return response()->json([
+                    'message' => 'Thông tin sản phẩm hoặc tồn kho đã thay đổi. Vui lòng tải lại trước khi lưu.',
+                ], 409);
+            }
+
+            return $this->saveLockedProduct($locked, $validated);
+        });
+    }
+
+    private function saveLockedProduct(Product $product, array $validated): JsonResponse
+    {
         $effectivePrice = array_key_exists('price', $validated)
             ? (float) $validated['price']
             : (float) $product->price;
@@ -231,47 +254,15 @@ class ProductController extends Controller
             'reactivated_variant_ids' => [],
         ];
 
-        // Cập nhật sản phẩm và đồng bộ biến thể trong cùng 1 transaction.
-        DB::transaction(function () use ($product, $validated, $newName, $slug, $normalizedVariants, &$syncSummary) {
-            if (array_key_exists('category_id', $validated)) {
-                $product->category_id = (int) $validated['category_id'];
-            }
-            if (array_key_exists('brand_id', $validated)) {
-                $product->brand_id = (int) $validated['brand_id'];
-            }
-            $product->name = $newName;
-            $product->slug = $slug;
+        // Chỉ lấy các trường sản phẩm, không ghi version hoặc variants vào bảng products.
+        $product->fill(array_intersect_key($validated, array_flip($product->getFillable())));
+        $product->name = $newName;
+        $product->slug = $slug;
+        $product->save();
 
-            if (array_key_exists('description', $validated)) {
-                $product->description = $validated['description'];
-            }
-            if (array_key_exists('price', $validated)) {
-                $product->price = $validated['price'];
-            }
-            if (array_key_exists('sale_price', $validated)) {
-                $product->sale_price = $validated['sale_price'];
-            }
-            if (array_key_exists('specifications', $validated)) {
-                $product->specifications = $validated['specifications'];
-            }
-            if (array_key_exists('terrain', $validated)) {
-                $product->terrain = isset($validated['terrain']) && trim((string) $validated['terrain']) !== ''
-                    ? trim((string) $validated['terrain'])
-                    : null;
-            }
-            if (array_key_exists('is_featured', $validated)) {
-                $product->is_featured = (bool) $validated['is_featured'];
-            }
-            if (array_key_exists('is_active', $validated)) {
-                $product->is_active = (bool) $validated['is_active'];
-            }
-
-            $product->save();
-
-            if ($normalizedVariants !== null) {
-                $syncSummary = $this->syncProductVariants($product, $normalizedVariants);
-            }
-        });
+        if ($normalizedVariants !== null) {
+            $syncSummary = $this->syncProductVariants($product, $normalizedVariants);
+        }
 
         $product->refresh()->load([
             'category:id,name,slug,type',
@@ -305,12 +296,14 @@ class ProductController extends Controller
 
     private function syncProductVariants(Product $product, array $incomingVariants): array
     {
-        $existingVariants = $product->variants()->get()->keyBy('id');
+        $existingVariants = $product->variants->keyBy('id');
         $existingByKey = [];
         foreach ($existingVariants as $existing) {
             $existingByKey[$this->variantPairKey($existing->size, $existing->color)] = $existing;
         }
 
+        // Ưu tiên ID được gửi rõ ràng. Dòng mới không được lấy ID của dòng đang đổi size hoặc màu.
+        $explicitIds = array_column($incomingVariants, 'id');
         $matchedExistingIds = [];
         $resolvedIncoming = [];
         $reactivatedVariantIds = [];
@@ -330,7 +323,7 @@ class ProductController extends Controller
                 // Nếu admin thêm lại size + màu trùng với biến thể cũ (ví dụ biến thể đã ẩn trước đó),
                 // bật lại và cập nhật biến thể cũ thay vì tạo dòng mới gây trùng khóa UNIQUE.
                 $pairKey = $this->variantPairKey($item['size'], $item['color']);
-                if (isset($existingByKey[$pairKey]) && !in_array($existingByKey[$pairKey]->id, $matchedExistingIds, true)) {
+                if (isset($existingByKey[$pairKey]) && !in_array($existingByKey[$pairKey]->id, $explicitIds, true)) {
                     $targetExisting = $existingByKey[$pairKey];
                     if (!$targetExisting->is_active) {
                         $reactivatedVariantIds[] = $targetExisting->id;
@@ -433,6 +426,8 @@ class ProductController extends Controller
 
     private function normalizeAndValidateVariants(array $variants): array
     {
+        // Laravel có thể trả các dòng có ID trước. Giữ đúng thứ tự trên form để báo lỗi đúng dòng.
+        ksort($variants);
         $normalized = [];
         $seenKeys = [];
 
@@ -516,8 +511,18 @@ class ProductController extends Controller
         }
     }
 
+    private function productVersion(Product $product): string
+    {
+        // Quan hệ variants đã sắp theo ID. Không tính ảnh vì ảnh được lưu qua API riêng.
+        return hash('sha256', json_encode([
+            $product->only(['id', ...$product->getFillable()]),
+            $product->variants->map(fn (ProductVariant $v) => $v->only(['id', ...$v->getFillable()])),
+        ], JSON_THROW_ON_ERROR));
+    }
+
     private function attachSummaryAttributes(Product $product): void
     {
+        $product->setAttribute('version', $this->productVersion($product));
         $firstImage = $product->images->first();
         $activeVariants = $product->variants->where('is_active', true);
 
@@ -534,6 +539,10 @@ class ProductController extends Controller
     private function validationMessages(): array
     {
         return [
+            'version.*' => 'Thiếu hoặc sai phiên bản sản phẩm. Vui lòng tải lại trang.',
+            'variants.*.id.distinct' => 'Không được gửi trùng mã phân loại.',
+            'variants.*.id.integer' => 'Mã phân loại phải là số nguyên.',
+            'variants.*.id.min' => 'Mã phân loại phải lớn hơn 0.',
             'category_id.required' => 'Vui lòng chọn danh mục.',
             'category_id.exists' => 'Danh mục đã chọn không tồn tại.',
             'brand_id.required' => 'Vui lòng chọn thương hiệu.',

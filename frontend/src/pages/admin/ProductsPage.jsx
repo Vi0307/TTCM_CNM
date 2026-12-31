@@ -196,12 +196,13 @@ function ProductsPage() {
 
     try {
       const result = await updateAdminProduct(product.id, {
+        version: product.version,
         [field]: nextValue,
       });
 
       setProducts((prev) =>
         prev.map((item) =>
-          item.id === product.id ? { ...item, [field]: nextValue } : item
+          item.id === product.id ? { ...item, [field]: nextValue, version: result.data.version } : item
         )
       );
 
@@ -219,6 +220,10 @@ function ProductsPage() {
         message: label || result?.message || 'Cập nhật thành công.',
       });
     } catch (error) {
+      if (error.response?.status === 409) {
+        setPageError(parseErrorMessage(error, 'Sản phẩm đã thay đổi. Vui lòng tải lại danh sách.'));
+        return;
+      }
       setToast({
         type: 'error',
         message: parseErrorMessage(error, 'Không thể cập nhật sản phẩm.'),

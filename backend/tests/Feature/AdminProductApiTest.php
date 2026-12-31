@@ -276,6 +276,104 @@ class AdminProductApiTest extends TestCase
             ->assertJsonValidationErrors(['slug']);
     }
 
+    private function createVersionedProduct(): array
+    {
+        return $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'TEST-Xe hai tab',
+                'price' => 100000,
+                'variants' => [
+                    ['size' => '49', 'color' => 'Đen', 'stock' => 10, 'min_height' => 150, 'max_height' => 165],
+                ],
+            ])->assertCreated()->json('data');
+    }
+
+    public function test_stale_form_cannot_restore_stock_after_checkout(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $form = $this->getJson($url)->assertOk()->json('data');
+        $id = $form['variants'][0]['id'];
+        // Chỉ trừ kho như khi khách mua hàng, giữ nguyên updated_at của cả hai bảng.
+        DB::table('product_variants')->where('id', $id)->decrement('stock');
+
+        $this->putJson($url, [
+            'version' => $form['version'] ?? null,
+            'description' => 'TEST-Không lưu',
+            'variants' => $form['variants'],
+        ])->assertStatus(409)->assertJsonStructure(['message']);
+        $this->assertDatabaseHas('product_variants', ['id' => $id, 'stock' => 9]);
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'description' => null]);
+    }
+
+    public function test_second_tab_must_reload_before_saving_over_a_new_price(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $old = $this->getJson($url)->json('data.version');
+        $new = $this->putJson($url, ['version' => $old, 'price' => 120000])
+            ->assertOk()->json('data.version');
+
+        $this->putJson($url, ['version' => $old, 'price' => 100000, 'description' => 'TEST-B'])
+            ->assertStatus(409);
+        $this->assertNotSame($old, $new);
+        $this->getJson($url)->assertJsonPath('data.version', $new);
+        $this->putJson($url, ['version' => $new, 'description' => 'TEST-B'])
+            ->assertOk()->assertJsonPath('data.price', 120000)->assertJsonPath('data.description', 'TEST-B');
+    }
+
+    public function test_version_is_required_and_list_toggles_use_the_latest_version(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $this->putJson($url, ['price' => 1])->assertUnprocessable()->assertJsonValidationErrors('version');
+        $list = $this->getJson('/api/admin/products')->assertOk()->json('data.0');
+        $this->assertSame($product['version'], $list['version']);
+        $this->assertArrayNotHasKey('variants', $list);
+        $new = $this->putJson($url, ['version' => $list['version'], 'is_featured' => true])
+            ->assertOk()->json('data.version');
+        $this->putJson($url, ['version' => $list['version'], 'is_active' => false])->assertStatus(409);
+        $this->putJson($url, ['version' => $new, 'is_active' => false])
+            ->assertOk()->assertJsonPath('data.is_featured', true)->assertJsonPath('data.is_active', false);
+    }
+
+    public function test_duplicate_variant_id_cannot_overwrite_a_row_twice(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $variant = $product['variants'][0];
+        $other = array_replace($variant, ['size' => '51', 'stock' => 1]);
+        $this->putJson($url, ['version' => $product['version'] ?? null, 'variants' => [$variant, $other]])
+            ->assertUnprocessable()->assertJsonValidationErrors('variants.1.id');
+        $this->assertDatabaseHas('product_variants', ['id' => $variant['id'], 'size' => '49', 'stock' => 10]);
+    }
+
+    public function test_new_row_can_reuse_old_size_without_taking_the_edited_rows_id(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $variant = $product['variants'][0];
+        $other = array_replace($variant, ['size' => '51', 'stock' => 1]);
+        unset($variant['id']);
+        $this->putJson($url, ['version' => $product['version'], 'variants' => [$variant, $other]])
+            ->assertOk()->assertJsonCount(2, 'data.variants');
+        $this->assertDatabaseHas('product_variants', ['id' => $other['id'], 'size' => '51', 'stock' => 1]);
+        $this->assertDatabaseHas('product_variants', ['product_id' => $product['id'], 'size' => '49', 'stock' => 10]);
+    }
+
+    public function test_changing_only_variant_color_invalidates_the_old_form(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $variant = $product['variants'][0];
+        DB::table('product_variants')->where('id', $variant['id'])->update(['color' => 'Đỏ']);
+        $this->putJson($url, ['version' => $product['version'], 'variants' => [$variant]])
+            ->assertStatus(409);
+        $this->assertDatabaseHas('product_variants', ['id' => $variant['id'], 'color' => 'Đỏ', 'stock' => 10]);
+    }
+
     public function test_variant_in_order_or_cart_is_hidden_not_deleted_and_reactivated_when_readded(): void
     {
         $createRes = $this->actingAs($this->admin, 'sanctum')
@@ -341,6 +439,7 @@ class AdminProductApiTest extends TestCase
         // -> L (chưa dùng ở đâu) bị xóa hẳn.
         $updateRes = $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/products/{$productId}", [
+                'version' => $createRes->json('data.version'),
                 'variants' => [
                     ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7],
                 ],
@@ -359,6 +458,7 @@ class AdminProductApiTest extends TestCase
         // Thêm lại size S + màu Đen (không truyền id) -> phải bật lại chính biến thể S cũ (is_active = true), không tạo bản trùng
         $reactivateRes = $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/products/{$productId}", [
+                'version' => $updateRes->json('data.version'),
                 'variants' => [
                     ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7],
                     ['size' => 'S', 'color' => 'Đen', 'stock' => 9],
@@ -379,6 +479,7 @@ class AdminProductApiTest extends TestCase
         // Bật/tắt nhanh nổi bật và ẩn/hiện không gửi variants -> vẫn giữ nguyên biến thể
         $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/products/{$productId}", [
+                'version' => $reactivateRes->json('data.version'),
                 'is_featured' => true,
                 'is_active' => false,
             ])
