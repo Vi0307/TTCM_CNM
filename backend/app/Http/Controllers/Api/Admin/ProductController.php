@@ -5,6 +5,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Http\JsonResponse;
@@ -142,6 +143,7 @@ class ProductController extends Controller
 
         // Thêm sản phẩm và danh sách biến thể trong cùng 1 transaction để tránh tạo sản phẩm dở dang khi lỗi.
         $product = DB::transaction(function () use ($validated, $slug, $normalizedVariants) {
+            $this->validateSizes((int) $validated['category_id'], $normalizedVariants);
             $product = Product::create([
                 'category_id' => (int) $validated['category_id'],
                 'brand_id' => (int) $validated['brand_id'],
@@ -248,6 +250,10 @@ class ProductController extends Controller
         $normalizedVariants = array_key_exists('variants', $validated)
             ? $this->normalizeAndValidateVariants($validated['variants'])
             : null;
+
+        $categoryId = (int) ($validated['category_id'] ?? $product->category_id);
+        // Kiểm tra cả khi yêu cầu chỉ sửa thông tin chung, không gửi danh sách phân loại.
+        $this->validateSizes($categoryId, $normalizedVariants ?? $product->variants->toArray());
 
         $syncSummary = [
             'hidden_variant_ids' => [],
@@ -424,6 +430,20 @@ class ProductController extends Controller
         ];
     }
 
+    private function validateSizes(int $categoryId, array $variants): void
+    {
+        $rule = VariantSize::rule(Category::findOrFail($categoryId));
+        $errors = [];
+        foreach ($variants as $index => $row) {
+            if (!VariantSize::accepts($rule, $row['size'])) {
+                $errors["variants.{$index}.size"] = [$rule['message']];
+            }
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
     private function normalizeAndValidateVariants(array $variants): array
     {
         // Laravel có thể trả các dòng có ID trước. Giữ đúng thứ tự trên form để báo lỗi đúng dòng.
@@ -555,6 +575,8 @@ class ProductController extends Controller
             'sale_price.min' => 'Giá giảm không được âm.',
             'variants.required' => 'Sản phẩm phải có ít nhất 1 biến thể (phụ kiện không size thì để size và màu trống).',
             'variants.min' => 'Sản phẩm phải có ít nhất 1 biến thể.',
+            'variants.*.size.string' => 'Size phải là chuỗi ký tự.',
+            'variants.*.size.max' => 'Size không được vượt quá 50 ký tự.',
             'variants.*.stock.required' => 'Vui lòng nhập số lượng tồn kho.',
             'variants.*.stock.integer' => 'Tồn kho phải là số nguyên.',
             'variants.*.stock.min' => 'Tồn kho không được âm.',

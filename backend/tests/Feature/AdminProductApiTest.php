@@ -70,8 +70,8 @@ class AdminProductApiTest extends TestCase
         ]);
 
         $this->bikeCategory = Category::create([
-            'name' => 'Xe đạp đua',
-            'slug' => 'xe-dap-dua',
+            'name' => 'TEST-Xe tùy chọn',
+            'slug' => 'test-xe-tuy-chon',
             'type' => Category::TYPE_BICYCLE,
             'is_active' => true,
         ]);
@@ -274,6 +274,71 @@ class AdminProductApiTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['slug']);
+    }
+
+    public static function sizeCases(): array
+    {
+        // Gồm các size trong CatalogSeeder, hai đầu khoảng cho phép và ví dụ sai.
+        return [
+            ['xe-dap-dia-hinh', 'bicycle', ['13', '16', '17', '22'], ['', 'S', '12', '23', '16.5']],
+            ['xe-dap-duong-pho', 'bicycle', ['40', '45', '46', '47', '48', '62'], ['39', '63', 'XXS']],
+            ['xe-dap-dua', 'bicycle', ['40', '46', '48', '49', '51', '62', 'XXS', '3XS'], ['S', '39', '63']],
+            ['xe-dap-gap', 'bicycle', ['14 inch', '16 inch', '20 inch'], ['', '16', '18 inch']],
+            ['bo-khung', 'accessory', ['XS', 'S', 'M', 'L', 'XL'], ['', 'XXL', '42']],
+            ['bo-phanh', 'accessory', [''], ['S']],
+            ['bo-truyen-dong', 'accessory', [''], ['42']],
+            ['ghi-dong', 'accessory', ['42cm', '44cm', '78cm', '380x100mm', '400x100mm', '400x110mm'], ['', '42', '0cm', '380x0mm']],
+            ['test-xe-moi', 'bicycle', ['M', '15'], ['']],
+            ['test-phu-kien-moi', 'accessory', ['', 'XL'], [str_repeat('X', 51)]],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('sizeCases')]
+    public function test_sizes_follow_category_slug(string $slug, string $type, array $valid, array $invalid): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $category = Category::create(['name' => 'TEST-Đổi tên', 'slug' => $slug, 'type' => $type]);
+        $body = ['category_id' => $category->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Size', 'price' => 100000];
+        $row = fn ($size) => ['size' => $size, 'color' => 'Đen', 'stock' => 1]
+            + ($type === 'bicycle' ? ['min_height' => 150, 'max_height' => 170] : []);
+        foreach ($invalid as $size) {
+            $this->postJson('/api/admin/products', $body + ['variants' => [$row($size)]])
+                ->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        }
+        $this->postJson('/api/admin/products', $body + ['variants' => array_map($row, $valid)])
+            ->assertCreated()->assertJsonCount(count($valid), 'data.variants');
+    }
+
+    public function test_category_change_rechecks_sizes_even_when_variants_are_omitted(): void
+    {
+        $product = $this->createVersionedProduct();
+        $category = Category::create(['name' => 'TEST-Gấp', 'slug' => 'xe-dap-gap', 'type' => 'bicycle']);
+        $url = '/api/admin/products/'.$product['id'];
+        $body = ['category_id' => $category->id, 'version' => $product['version']];
+        $this->putJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->putJson($url, $body + ['variants' => $product['variants']])
+            ->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'category_id' => $this->bikeCategory->id]);
+        $product['variants'][0]['size'] = '16 inch';
+        $this->putJson($url, $body + ['variants' => $product['variants']])->assertOk();
+    }
+
+    public function test_invalid_existing_size_must_be_corrected_before_saving(): void
+    {
+        $product = $this->createVersionedProduct();
+        $this->bikeCategory->update(['slug' => 'xe-dap-dia-hinh']);
+        $url = '/api/admin/products/'.$product['id'];
+        $form = $this->getJson($url)->json('data');
+        $row = $form['variants'][0];
+        $changes = ['description' => 'TEST-Mô tả', 'version' => $form['version']];
+        $this->putJson($url, $changes + ['variants' => [$row]])
+            ->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->putJson($url, $changes)->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'description' => null]);
+        $row['size'] = '17';
+        $this->putJson($url, $changes + ['variants' => [$row]])->assertOk();
+        $this->assertDatabaseHas('product_variants', ['id' => $row['id'], 'size' => '17', 'stock' => 10]);
     }
 
     private function createVersionedProduct(): array

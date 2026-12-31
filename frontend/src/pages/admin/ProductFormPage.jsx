@@ -91,6 +91,13 @@ function createEmptyVariant() {
   };
 }
 
+function sizeFits(rule, value) {
+  const size = value.trim();
+  if (!rule) return true;
+  if (rule.options) return rule.options.includes(size);
+  return new RegExp(`^(?:${rule.pattern})$`).test(size);
+}
+
 function parseApiError(error, fallbackMessage) {
   if (!error?.response) {
     return {
@@ -181,6 +188,7 @@ function ProductFormPage() {
     is_featured: false,
   });
   const [variants, setVariants] = useState([createEmptyVariant()]);
+  const [showSizeErrors, setShowSizeErrors] = useState(false);
   const [specs, setSpecs] = useState([]);
 
   // Ảnh đã lưu trên server (chế độ sửa) và ảnh chờ tải (chế độ thêm mới)
@@ -241,6 +249,7 @@ function ProductFormPage() {
     setLoadError('');
     setFormError('');
     setVersionConflict(false);
+    setShowSizeErrors(false);
 
     const requests = [getAdminCategories(), getAdminBrands()];
     if (isEdit) {
@@ -366,6 +375,8 @@ function ProductFormPage() {
     [categories, info.category_id]
   );
   const isAccessory = selectedCategory?.type === 'accessory';
+  const sizeRule = selectedCategory?.size_rule;
+  const sizeErrors = variants.map((row) => sizeFits(sizeRule, row.size) ? '' : sizeRule.message);
 
   const currentSnapshot = useMemo(
     () => serializeFormSnapshot(info, variants, specs, queuedImages.length),
@@ -714,6 +725,10 @@ function ProductFormPage() {
   // ---------- Xử lý Phân loại (variants) & Thông số kỹ thuật (specs) ----------
 
   const handleUpdateVariant = (uid, field, value) => {
+    if (field === 'size') {
+      const index = variants.findIndex((row) => row.uid === uid);
+      setFieldErrors((prev) => ({ ...prev, [`variants.${index}.size`]: '' }));
+    }
     setVariants((prev) =>
       prev.map((item) => (item.uid === uid ? { ...item, [field]: value } : item))
     );
@@ -721,6 +736,9 @@ function ProductFormPage() {
 
   const handleRemoveVariant = (uid) => {
     if (variants.length <= 1) return;
+    setFieldErrors((prev) => Object.fromEntries(
+      Object.entries(prev).filter(([key]) => !key.startsWith('variants.'))
+    ));
     setVariants((prev) => prev.filter((item) => item.uid !== uid));
   };
 
@@ -783,6 +801,7 @@ function ProductFormPage() {
     const seenIds = new Set();
     const seenPairs = new Set();
     variants.forEach((v, index) => {
+      if (sizeErrors[index]) errors[`variants.${index}.size`] = sizeErrors[index];
       if (v.id != null) {
         if (seenIds.has(String(v.id))) {
           errors[`variants.${index}.id`] = 'Không được gửi trùng mã phân loại.';
@@ -847,6 +866,7 @@ function ProductFormPage() {
     setFormError('');
     setFieldErrors({});
 
+    setShowSizeErrors(true);
     const clientErrors = validateBeforeSubmit();
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
@@ -1118,7 +1138,10 @@ function ProductFormPage() {
                   }`}
                   value={info.category_id}
                   onChange={(event) => {
-                    setFieldErrors((prev) => ({ ...prev, category_id: '' }));
+                    setShowSizeErrors(true);
+                    setFieldErrors((prev) => Object.fromEntries(
+                      Object.entries(prev).filter(([key]) => key !== 'category_id' && !key.endsWith('.size'))
+                    ));
                     setInfo((prev) => ({
                       ...prev,
                       category_id: event.target.value,
@@ -1459,7 +1482,7 @@ function ProductFormPage() {
               <h2 className="product-card__title">Phân loại (size, màu)</h2>
               <p className="product-card__subtitle">
                 {isAccessory
-                  ? 'Phụ kiện không bắt buộc size và màu (có thể để trống, chỉ cần nhập tồn kho).'
+                  ? 'Nhập size theo hướng dẫn của danh mục. Màu phụ kiện có thể để trống.'
                   : 'Nhập từng cặp size, màu và tồn kho. Các phân loại đang ẩn vẫn được giữ nguyên khi lưu.'}
               </p>
             </div>
@@ -1497,26 +1520,46 @@ function ProductFormPage() {
               <tbody>
                 {variants.map((variant, index) => {
                   const rowError = fieldErrors[`variants.${index}.id`] || fieldErrors[`variants.${index}`];
+                  const sizeError = fieldErrors[`variants.${index}.size`] ||
+                    ((showSizeErrors || variant.size || variant.id) && sizeErrors[index]);
+                  const sizeProps = {
+                    'aria-label': `Size phân loại ${index + 1}`,
+                    'aria-invalid': Boolean(sizeError),
+                    value: variant.size,
+                    disabled: isSaving || sizeRule?.locked,
+                    onChange: (event) => handleUpdateVariant(variant.uid, 'size', event.target.value),
+                  };
                   return (
                     <tr
                       key={variant.uid}
                       className={variant.is_active ? '' : 'variant-row--hidden'}
                     >
-                      <td>
-                        <input
-                          type="text"
-                          className="admin-field__input product-cell-input"
-                          value={variant.size}
-                          onChange={(event) =>
-                            handleUpdateVariant(
-                              variant.uid,
-                              'size',
-                              event.target.value
-                            )
-                          }
-                          placeholder={isAccessory ? 'Không bắt buộc' : 'S, M, 17...'}
-                          disabled={isSaving}
-                        />
+                      <td className="product-size-cell">
+                        {sizeRule?.options ? (
+                          <select {...sizeProps} className="admin-field__select product-cell-input">
+                            <option value="">Chọn size</option>
+                            {variant.size && !sizeRule.options.includes(variant.size) && (
+                              <option value={variant.size} disabled>{variant.size} (size cũ)</option>
+                            )}
+                            {sizeRule.options.map((size) => <option key={size} value={size}>{size}</option>)}
+                          </select>
+                        ) : (
+                          <input
+                            {...sizeProps}
+                            className="admin-field__input product-cell-input"
+                            type="text"
+                            inputMode={sizeRule?.numeric ? 'numeric' : 'text'}
+                            maxLength={50}
+                          />
+                        )}
+                        <p className="admin-field__hint">{sizeRule?.hint}</p>
+                        {sizeRule?.locked && variant.size && (
+                          <button type="button" className="admin-btn admin-btn--secondary" disabled={isSaving}
+                            onClick={() => handleUpdateVariant(variant.uid, 'size', '')}>
+                            Xóa size cũ
+                          </button>
+                        )}
+                        {sizeError && <p className="admin-field__error">{sizeError}</p>}
                         {rowError && (
                           <p className="admin-field__error">{rowError}</p>
                         )}

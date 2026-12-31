@@ -426,6 +426,15 @@
   font-size: 14px;
 }
 
+.product-size-cell {
+  min-width: 165px;
+  width: 23%;
+}
+
+.product-size-cell [aria-invalid="true"] {
+  border-color: var(--admin-danger-text);
+}
+
 .product-cell-input--num {
   min-width: 84px;
 }
