@@ -1,0 +1,228 @@
+.documents-page {
+  min-width: 0;
+}
+
+.documents-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.documents-upload__input {
+  max-width: min(100%, 360px);
+  color: var(--admin-text-secondary);
+  font: inherit;
+}
+
+.documents-upload__input::file-selector-button {
+  min-height: 38px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--admin-border-light);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--admin-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.documents-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  color: var(--admin-danger-text);
+  background: var(--admin-danger-bg);
+  border-bottom: 1px solid #fecdca;
+}
+
+.documents-error button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.documents-table td:first-child {
+  min-width: 220px;
+}
+
+.documents-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.documents-row-error {
+  max-width: 460px;
+  margin-top: 5px;
+  color: var(--admin-danger-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.documents-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.documents-status--ready {
+  color: #175c37;
+  background: #dcfce7;
+}
+
+.documents-status--failed {
+  color: #912018;
+  background: #fef3f2;
+}
+
+.documents-status--processing {
+  color: #854d0e;
+  background: #fef9c3;
+}
+
+.documents-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.documents-action-btn {
+  min-height: 34px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.documents-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.documents-detail {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  height: 100%;
+  background: #fff;
+  box-shadow: -12px 0 32px rgba(15, 23, 42, 0.18);
+}
+
+.documents-detail__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--admin-border-light);
+}
+
+.documents-detail__header h2 {
+  margin: 0;
+  color: var(--admin-text-primary);
+  font-size: 20px;
+}
+
+.documents-detail__header p {
+  margin: 6px 0 0;
+  color: var(--admin-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.documents-detail__close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: var(--admin-text-primary);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.documents-detail__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 24px;
+}
+
+.documents-detail__state,
+.documents-detail__error {
+  margin: 0;
+  color: var(--admin-text-secondary);
+  line-height: 1.5;
+}
+
+.documents-detail__error {
+  color: var(--admin-danger-text);
+}
+
+.documents-chunks {
+  display: grid;
+  gap: 14px;
+}
+
+.documents-chunk {
+  padding: 14px;
+  border: 1px solid var(--admin-border-light);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.documents-chunk__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+  color: var(--admin-text-secondary);
+  font-size: 13px;
+}
+
+.documents-chunk__header strong {
+  color: var(--admin-text-primary);
+}
+
+.documents-chunk pre {
+  margin: 0;
+  color: var(--admin-text-primary);
+  font: inherit;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .documents-upload {
+    align-items: stretch;
+  }
+
+  .documents-upload__input {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .documents-actions {
+    justify-content: flex-start;
+  }
+
+  .documents-detail__header,
+  .documents-detail__body {
+    padding-inline: 16px;
+  }
+}

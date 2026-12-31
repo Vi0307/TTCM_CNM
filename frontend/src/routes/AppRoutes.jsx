@@ -21,6 +21,7 @@ import OrderDetailPage from '../pages/admin/OrderDetailPage.jsx';
 import OrdersPage from '../pages/admin/OrdersPage.jsx';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
+import DocumentsPage from '../pages/admin/DocumentsPage.jsx';
 
 function UserPlaceholderPage({ title, description }) {
   return (
@@ -128,16 +129,7 @@ function AppRoutes() {
             />
           }
         />
-        <Route
-          path="documents"
-          element={
-            <AdminPlaceholderPage
-              title="Tài liệu chatbot"
-              subtitle="Phúc phụ trách"
-              description="Khu vực tải và quản lý tài liệu cho chatbot AI (pages/admin/documents) do Phúc phụ trách."
-            />
-          }
-        />
+        <Route path="documents" element={<DocumentsPage />} />
         <Route
           path="conversations"
           element={
