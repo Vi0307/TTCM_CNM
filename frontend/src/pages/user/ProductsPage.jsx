@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
-import { fetchProducts, getCachedProducts } from '../../api/productApi.js';
+import { fetchProducts } from '../../api/productApi.js';
 import {
   AccessorySvg,
   BikeSvg,
@@ -94,23 +94,6 @@ function ProductsPage() {
         params.q = searchKeyword;
       }
 
-      const cached = getCachedProducts(params);
-      if (cached) {
-        setProducts(cached.items || []);
-        setPagination(
-          cached.pagination || {
-            current_page: 1,
-            last_page: 1,
-            per_page: PER_PAGE,
-            total: (cached.items || []).length,
-          }
-        );
-        setCategoryOptions(cached.filters?.categories || []);
-        setBrandOptions(cached.filters?.brands || []);
-        setIsLoading(false);
-        return;
-      }
-
       try {
         setIsLoading(true);
         setApiError('');
@@ -132,7 +115,7 @@ function ProductsPage() {
           setApiError('Không thể tải danh sách sản phẩm từ máy chủ.');
         }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 

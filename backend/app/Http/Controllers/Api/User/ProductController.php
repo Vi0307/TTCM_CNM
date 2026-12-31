@@ -159,6 +159,7 @@ class ProductController extends Controller
             ->join('categories', 'categories.id', '=', 'products.category_id')
             ->join('brands', 'brands.id', '=', 'products.brand_id')
             ->where('products.slug', $slug)
+            ->where('categories.is_active', true)
             ->where('products.is_active', true)
             ->whereNull('products.deleted_at')
             ->select([
@@ -250,6 +251,7 @@ class ProductController extends Controller
             ->join('categories', 'categories.id', '=', 'products.category_id')
             ->join('brands', 'brands.id', '=', 'products.brand_id')
             ->where('products.id', '!=', $product->id)
+            ->where('categories.is_active', true)
             ->where('products.is_active', true)
             ->whereNull('products.deleted_at')
             ->orderByRaw('CASE WHEN products.category_id = ? THEN 0 ELSE 1 END', [$product->category_id])
