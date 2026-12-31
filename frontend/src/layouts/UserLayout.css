@@ -765,6 +765,61 @@ html {
   color: #ffffff;
 }
 
+.chatbot-products {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.chatbot-product-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border: 1px solid var(--shop-border-light);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--shop-text-primary);
+  text-decoration: none;
+}
+
+.chatbot-product-card:hover {
+  border-color: var(--shop-primary);
+  text-decoration: none;
+}
+
+.chatbot-product-card__image {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  object-fit: contain;
+}
+
+.chatbot-product-card__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.chatbot-product-card__name {
+  overflow-wrap: anywhere;
+}
+
+.chatbot-product-card__price {
+  color: var(--shop-primary);
+  font-weight: 700;
+}
+
+.chatbot-product-card__meta {
+  color: var(--shop-text-secondary);
+  font-size: 11px;
+}
+
 .chatbot-panel-send:disabled {
   opacity: 0.65;
   cursor: not-allowed;

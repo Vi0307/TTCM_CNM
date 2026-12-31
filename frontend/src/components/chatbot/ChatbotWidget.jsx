@@ -1,5 +1,14 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { resolveAssetUrl } from '../../api/axiosClient.js';
 import axiosClient from '../../api/axiosClient.js';
+
+function formatPrice(amount) {
+  if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
+    return 'Liên hệ';
+  }
+  return `${new Intl.NumberFormat('vi-VN').format(Number(amount))} ₫`;
+}
 
 function ChatbotWidget() {
   const [open, setOpen] = useState(false);
@@ -32,7 +41,12 @@ function ChatbotWidget() {
       const { data } = await axiosClient.post('/chat', { message: text });
       setMessages((prev) => prev.map((message) => (
         message.id === botId
-          ? { ...message, text: data.reply || data.answer || 'Chưa nhận được câu trả lời.', sources: data.sources || [] }
+          ? {
+              ...message,
+              text: data.reply || data.answer || 'Chưa nhận được câu trả lời.',
+              sources: data.sources || [],
+              products: data.products || []
+            }
           : message
       )));
     } catch (error) {
@@ -72,7 +86,35 @@ function ChatbotWidget() {
                   msg.sender === 'user' ? 'chatbot-msg--user' : 'chatbot-msg--bot'
                 }`}
               >
-                {msg.text}
+                <div>{msg.text}</div>
+                {msg.products && msg.products.length > 0 && (
+                  <div className="chatbot-products">
+                    {msg.products.map((p) => (
+                      <Link
+                        key={p.id}
+                        to={`/products/${p.slug}`}
+                        className="chatbot-product-card"
+                      >
+                        {p.image && <img className="chatbot-product-card__image" src={resolveAssetUrl(p.image)} alt="" loading="lazy" />}
+                        <div className="chatbot-product-card__info">
+                          <strong className="chatbot-product-card__name">{p.name}</strong>
+                          <span className="chatbot-product-card__price">{formatPrice(p.effective_price)}</span>
+                          {p.available_sizes?.length > 0 && (
+                            <span className="chatbot-product-card__meta">Size còn hàng: {p.available_sizes.join(', ')}</span>
+                          )}
+                          {p.height_match && (
+                            <span className="chatbot-product-card__meta">
+                              Khớp chiều cao {p.requested_height} cm
+                              {p.available_variants?.some((variant) => variant.min_height && variant.max_height) && (
+                                <> · {p.available_variants.filter((variant) => variant.min_height && variant.max_height).map((variant) => `${variant.size || 'Size chưa ghi'}: ${variant.min_height}–${variant.max_height} cm`).join(', ')}</>
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
