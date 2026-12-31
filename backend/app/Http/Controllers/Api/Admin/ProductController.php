@@ -119,6 +119,7 @@ class ProductController extends Controller
         ]);
 
         $this->attachSummaryAttributes($product);
+        $product->setAttribute('specification_labels', ProductSpecifications::labels($product->specifications ?? []));
 
         return response()->json([
             'data' => $product,
@@ -150,6 +151,7 @@ class ProductController extends Controller
         ], $this->validationMessages());
 
         $this->validatePriceAndSalePrice((float) $validated['price'], $validated['sale_price'] ?? null);
+        $validated['specifications'] = ProductSpecifications::normalize($validated['specifications'] ?? null);
 
         $slug = $this->resolveSlug($validated['name'], $validated['slug'] ?? null);
         $this->ensureValidUniqueSlug($slug);
@@ -247,6 +249,9 @@ class ProductController extends Controller
             : $product->sale_price;
 
         $this->validatePriceAndSalePrice($effectivePrice, $effectiveSalePrice);
+        if (array_key_exists('specifications', $validated)) {
+            $validated['specifications'] = ProductSpecifications::normalize($validated['specifications']);
+        }
 
         $newName = array_key_exists('name', $validated)
             ? trim($validated['name'])
@@ -625,6 +630,7 @@ class ProductController extends Controller
             'brand_id.exists' => 'Thương hiệu đã chọn không tồn tại.',
             'name.required' => 'Vui lòng nhập tên sản phẩm.',
             'price.required' => 'Vui lòng nhập giá gốc.',
+            'specifications.array' => 'Thông số kỹ thuật phải gồm các dòng tên và giá trị.',
             'price.numeric' => 'Giá gốc phải là số.',
             'price.regex' => 'Giá gốc tối đa 13 chữ số phần nguyên và 2 chữ số thập phân.',
             'price.min' => 'Giá gốc phải lớn hơn 0.',

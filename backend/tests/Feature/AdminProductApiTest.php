@@ -341,6 +341,62 @@ class AdminProductApiTest extends TestCase
         $this->assertDatabaseHas('product_variants', ['id' => $row['id'], 'size' => '17', 'stock' => 10]);
     }
 
+    public static function invalidSpecifications(): array
+    {
+        return [
+            'thiếu tên' => [['  ' => 'Nhôm'], 'specifications.0.label'],
+            'thiếu giá trị' => [['Khung' => null], 'specifications.0.value'],
+            'chỉ có khoảng trắng' => [['Khung' => '   '], 'specifications.0.value'],
+            'giá trị lồng nhau' => [['Phanh' => ['loại' => 'Đĩa']], 'specifications.0.value'],
+            'giá trị đúng sai' => [['Khung' => true], 'specifications.0.value'],
+            'danh sách không có tên' => [['Nhôm', 'Đĩa'], 'specifications.0.label'],
+            'hai dòng giống hệt tên' => [[
+                ['label' => 'Phanh', 'value' => 'Đĩa'], ['label' => 'Phanh', 'value' => 'Cơ'],
+            ], 'specifications.1.label'],
+            'dòng thiếu giá trị' => [[['label' => 'Khung']], 'specifications.0.value'],
+            'dòng thiếu tên' => [[['value' => 'Thép']], 'specifications.0.label'],
+            'tên chỉ có số' => [[['label' => '0', 'value' => 'Thép']], 'specifications.0.label'],
+            'trùng khóa cũ khi thay gạch dưới bằng dấu cách' => [
+                ['chat_lieu_khung' => 'Nhôm', 'Chat lieu khung' => 'Thép'], 'specifications.1.label',
+            ],
+            'trùng tên' => [['Chất liệu' => 'Nhôm', ' chất   LIỆU ' => 'Thép'], 'specifications.1.label'],
+            'trùng tên hiển thị cũ' => [['chat_lieu_khung' => 'Nhôm', 'Chất liệu khung' => 'Thép'], 'specifications.1.label'],
+            'trùng tên có chú thích' => [['reach' => '40', 'Độ vươn (Reach)' => '50'], 'specifications.1.label'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidSpecifications')]
+    public function test_invalid_specifications_cannot_be_created_or_overwrite_a_product(array $specs, string $field): void
+    {
+        $product = $this->createVersionedProduct();
+        $this->putJson('/api/admin/products/'.$product['id'], [
+            'version' => $product['version'], 'specifications' => $specs, 'description' => 'TEST-Không được lưu',
+        ])->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'description' => null]);
+        $this->postJson('/api/admin/products', [
+            'category_id' => $this->accessoryCategory->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Thông số', 'price' => 100000, 'variants' => [['stock' => 5]],
+            'specifications' => $specs,
+        ])->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->assertDatabaseCount('products', 1);
+    }
+
+    public function test_specifications_keep_original_keys_and_zero_and_can_be_removed(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $specs = [['label' => 'chat_lieu_khung', 'value' => 'Nhôm'], ['label' => ' Số   lần ', 'value' => '0']];
+        $expected = ['chat_lieu_khung' => 'Nhôm', 'Số lần' => '0'];
+        $this->putJson($url, ['version' => $product['version'], 'specifications' => $specs])
+            ->assertOk()->assertJsonPath('data.specifications', $expected);
+        $form = $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.specification_labels.chat_lieu_khung', 'Chất liệu khung')->json('data');
+        $saved = $this->putJson($url, ['version' => $form['version'], 'is_featured' => true])
+            ->assertOk()->assertJsonPath('data.specifications', $expected)->json('data');
+        $this->putJson($url, ['version' => $saved['version'], 'specifications' => null])
+            ->assertOk()->assertJsonPath('data.specifications', null);
+    }
+
     public static function invalidAmounts(): array
     {
         return [

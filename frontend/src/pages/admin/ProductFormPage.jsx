@@ -27,57 +27,15 @@ import './ProductFormPage.css';
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-// Bản đồ đổi tên hiển thị dễ đọc cho 34 khóa thông số có trong database; khi lưu vẫn giữ nguyên khóa gốc.
-const SPEC_DISPLAY_LABELS = {
-  bo_truyen_dong: 'Bộ truyền động',
-  chainstay: 'Chiều dài đuôi sau (Chainstay)',
-  chat_lieu: 'Chất liệu',
-  chat_lieu_khung: 'Chất liệu khung',
-  chieu_dai_ong: 'Chiều dài ống',
-  chieu_rong: 'Chiều rộng',
-  dau_phanh: 'Dầu phanh',
-  doi_tuong_su_dung: 'Đối tượng sử dụng',
-  dui_dia: 'Đùi đĩa',
-  dui_dia_tuong_thich: 'Đùi đĩa tương thích',
-  duong_kinh_co: 'Đường kính cổ',
-  duong_kinh_kep: 'Đường kính kẹp',
-  duong_kinh_tay_nam: 'Đường kính tay nắm',
-  hang_san_xuat: 'Hãng sản xuất',
-  he_thong_phanh: 'Hệ thống phanh',
-  kich_co: 'Kích cỡ',
-  kich_co_khung: 'Kích cỡ khung',
-  kich_thuoc: 'Kích thước',
-  kich_thuoc_banh: 'Kích thước bánh',
-  kich_thuoc_lop_toi_da: 'Kích thước lốp tối đa',
-  lip_tuong_thich: 'Líp tương thích',
-  loai_phu_tung: 'Loại phụ tùng',
-  loai_xe: 'Loại xe',
-  mau_sac: 'Màu sắc',
-  model: 'Model',
-  nguon: 'Nguồn tham khảo',
-  phuoc: 'Phuộc',
-  reach: 'Độ vươn (Reach)',
-  so_toc_do: 'Số tốc độ',
-  trong_luong: 'Trọng lượng',
-  trong_luong_khung: 'Trọng lượng khung',
-  truc_giua: 'Trục giữa',
-  tuong_thich: 'Tương thích',
-  xuat_xu: 'Xuất xứ',
-};
-
 let localUidCounter = 1;
 function nextUid(prefix) {
   localUidCounter += 1;
   return `${prefix}-${localUidCounter}`;
 }
 
-function getFriendlySpecLabel(key) {
-  if (SPEC_DISPLAY_LABELS[key]) {
-    return SPEC_DISPLAY_LABELS[key];
-  }
-  const readable = String(key || '').replace(/_/g, ' ').trim();
-  if (!readable) return '';
-  return readable.charAt(0).toUpperCase() + readable.slice(1);
+function specStorageKey(row) {
+  const label = cleanLabel(row.label);
+  return row.originalKey && label === row.initialDisplayLabel ? row.originalKey : label;
 }
 
 function createEmptyVariant() {
@@ -307,7 +265,7 @@ function ProductFormPage() {
           const loadedSpecs =
             product.specifications && typeof product.specifications === 'object'
               ? Object.entries(product.specifications).map(([key, value]) => {
-                  const friendly = getFriendlySpecLabel(key);
+                  const friendly = product.specification_labels?.[key] ?? key;
                   return {
                     uid: nextUid('spec'),
                     originalKey: key,
@@ -772,12 +730,19 @@ function ProductFormPage() {
   };
 
   const handleUpdateSpec = (uid, field, value) => {
+    const index = specs.findIndex((row) => row.uid === uid);
+    setFieldErrors((prev) => ({
+      ...prev, specifications: '', [`specifications.${index}.${field}`]: '',
+    }));
     setSpecs((prev) =>
       prev.map((item) => (item.uid === uid ? { ...item, [field]: value } : item))
     );
   };
 
   const handleRemoveSpec = (uid) => {
+    setFieldErrors((prev) => Object.fromEntries(
+      Object.entries(prev).filter(([key]) => !key.startsWith('specifications'))
+    ));
     setSpecs((prev) => prev.filter((item) => item.uid !== uid));
   };
 
@@ -846,25 +811,24 @@ function ProductFormPage() {
       seenPairs.add(key);
     });
 
-    return errors;
-  };
-
-  const buildSpecificationsPayload = () => {
-    const result = {};
-    specs.forEach((row) => {
-      const trimmedLabel = row.label.trim();
-      const trimmedValue = row.value.trim();
-      if (!trimmedLabel || !trimmedValue) return;
-
-      // Giữ nguyên khóa gốc trong database (ví dụ hang_san_xuat) nếu người dùng không đổi tên nhãn hiển thị.
-      const storageKey =
-        row.originalKey && trimmedLabel === row.initialDisplayLabel
-          ? row.originalKey
-          : trimmedLabel;
-      result[storageKey] = trimmedValue;
+    const seenSpecs = new Map();
+    specs.forEach((row, index) => {
+      const prefix = `specifications.${index}`;
+      const name = labelKey(row.label.replaceAll('_', ' '));
+      const key = labelKey(specStorageKey(row).replaceAll('_', ' '));
+      const duplicate = seenSpecs.get(name) || seenSpecs.get(key);
+      if (!name || /^-?\d+$/.test(name)) {
+        errors[`${prefix}.label`] = 'Vui lòng nhập tên thông số, không chỉ nhập số.';
+      } else if (duplicate) {
+        errors[`${prefix}.label`] = `Tên thông số trùng với dòng ${duplicate}.`;
+      } else {
+        seenSpecs.set(name, index + 1);
+        seenSpecs.set(key, index + 1);
+      }
+      if (!row.value.trim()) errors[`${prefix}.value`] = 'Vui lòng nhập giá trị thông số.';
     });
 
-    return Object.keys(result).length > 0 ? result : null;
+    return errors;
   };
 
   const handleSubmit = async (event) => {
@@ -891,7 +855,9 @@ function ProductFormPage() {
       price: info.price.replace(',', '.'),
       sale_price: info.sale_price !== '' ? info.sale_price.replace(',', '.') : null,
       terrain: isAccessory ? null : info.terrain.trim() || null,
-      specifications: buildSpecificationsPayload(),
+      specifications: specs.length ? specs.map((row) => ({
+        label: specStorageKey(row), value: row.value.trim(),
+      })) : null,
       is_active: Boolean(info.is_active),
       is_featured: Boolean(info.is_featured),
       variants: variants.map((v) => ({
@@ -1740,6 +1706,7 @@ function ProductFormPage() {
             </button>
           </div>
 
+          {fieldErrors.specifications && <p className="admin-field__error">{fieldErrors.specifications}</p>}
           {specs.length === 0 ? (
             <p className="product-card__subtitle">
               Chưa có thông số kỹ thuật. Bấm "+ Thêm thông số" để thêm (ví dụ: Khung, Phuộc, Phanh...).
@@ -1763,6 +1730,8 @@ function ProductFormPage() {
                         <input
                           type="text"
                           className="admin-field__input product-cell-input"
+                          aria-label={`Tên thông số dòng ${index + 1}`}
+                          aria-invalid={Boolean(fieldErrors[`specifications.${index}.label`])}
                           value={row.label}
                           onChange={(event) =>
                             handleUpdateSpec(row.uid, 'label', event.target.value)
@@ -1770,11 +1739,16 @@ function ProductFormPage() {
                           placeholder="Ví dụ: Chất liệu khung"
                           disabled={isSaving}
                         />
+                        {fieldErrors[`specifications.${index}.label`] && (
+                          <p className="admin-field__error">{fieldErrors[`specifications.${index}.label`]}</p>
+                        )}
                       </td>
                       <td>
                         <input
                           type="text"
                           className="admin-field__input product-cell-input"
+                          aria-label={`Giá trị thông số dòng ${index + 1}`}
+                          aria-invalid={Boolean(fieldErrors[`specifications.${index}.value`])}
                           value={row.value}
                           onChange={(event) =>
                             handleUpdateSpec(row.uid, 'value', event.target.value)
@@ -1782,6 +1756,9 @@ function ProductFormPage() {
                           placeholder="Ví dụ: Hợp kim nhôm 6061"
                           disabled={isSaving}
                         />
+                        {fieldErrors[`specifications.${index}.value`] && (
+                          <p className="admin-field__error">{fieldErrors[`specifications.${index}.value`]}</p>
+                        )}
                       </td>
                       <td className="admin-data-table__actions">
                         <AdminIconButton
