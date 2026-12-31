@@ -1,7 +1,7 @@
 // Cấu hình Axios dùng chung cho toàn bộ Frontend khi gọi API Laravel.
 
 import axios from 'axios';
-import useAuthStore from '../stores/useAuthStore.js';
+import useAuthStore, { handleLockedAccount } from '../stores/useAuthStore.js';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
@@ -33,6 +33,8 @@ axiosClient.interceptors.request.use((config) => {
 axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (handleLockedAccount(error)) return Promise.reject(error);
+
     // Khi API trả 401 (chưa đăng nhập hoặc token hết hạn/bị thu hồi): xóa token cũ, làm sạch store và đưa về /login.
     if (error.response?.status === 401) {
       const hadToken = Boolean(

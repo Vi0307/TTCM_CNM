@@ -10,16 +10,7 @@ use App\Http\Controllers\Api\Admin\ProductImageController;
 use App\Http\Controllers\Api\Admin\ReportController;
 use Illuminate\Support\Facades\Route;
 
-// TODO: Gỡ cơ chế bỏ qua xác thực tạm thời này ngay khi Hải hoàn thành đăng nhập Sanctum cho Admin.
-// Mặc định mọi route admin đều khóa bằng auth:sanctum + admin;
-// chỉ mở tạm cho HTTP request cục bộ (APP_ENV=local, không chạy trong CLI/PHPUnit) VÀ bật ADMIN_AUTH_BYPASS=true trong backend/.env.
-$bypassAdminAuth = app()->environment('local')
-    && !app()->runningInConsole()
-    && filter_var(env('ADMIN_AUTH_BYPASS', false), FILTER_VALIDATE_BOOLEAN);
-
-$adminMiddleware = $bypassAdminAuth ? [] : ['auth:sanctum', 'admin'];
-
-Route::middleware($adminMiddleware)->group(function () {
+Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     // Quản lý danh mục xe đạp & phụ kiện
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::post('/categories', [CategoryController::class, 'store']);

@@ -86,6 +86,13 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
+        if ($request->user()->is_locked) {
+            return response()->json([
+                'code' => 'account_locked',
+                'message' => 'Tài khoản của bạn đã bị khóa.',
+            ], 403);
+        }
+
         return response()->json([
             'user' => $request->user(),
         ]);

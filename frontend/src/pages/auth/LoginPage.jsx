@@ -23,7 +23,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     const oauthError = searchParams.get('error');
-    if (oauthError) {
+    if (oauthError === 'account_locked') {
+      setError('Tài khoản của bạn đã bị khóa.');
+    } else if (oauthError) {
       setError(`Đăng nhập mạng xã hội thất bại (${oauthError}).`);
     }
   }, [searchParams]);

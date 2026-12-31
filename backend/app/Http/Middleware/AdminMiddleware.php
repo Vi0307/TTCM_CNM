@@ -18,7 +18,10 @@ class AdminMiddleware
 
         // Tài khoản có thể bị khóa sau khi đăng nhập.
         if ($user->is_locked) {
-            return response()->json(['message' => 'Tài khoản đã bị khóa.'], Response::HTTP_FORBIDDEN);
+            return response()->json([
+                'code' => 'account_locked',
+                'message' => 'Tài khoản của bạn đã bị khóa.',
+            ], Response::HTTP_FORBIDDEN);
         }
 
         return $next($request);
