@@ -38,15 +38,21 @@ export async function deleteAdminProduct(id) {
 }
 
 // Tải từng ảnh một (tối đa 2MB/ảnh) để không bao giờ vượt giới hạn post_max_size=8MB mặc định của PHP.
-export async function uploadAdminProductImage(productId, file) {
+export async function uploadAdminProductImage(productId, file, color = '') {
   const formData = new FormData();
   formData.append('image', file);
+  if (color) formData.append('color', color);
 
   const response = await axiosClient.post(
     `/admin/products/${productId}/images`,
     formData
   );
   return response.data;
+}
+
+export async function updateAdminImageColor(imageId, color) {
+  const response = await axiosClient.patch(`/admin/images/${imageId}/color`, { color: color || null });
+  return response.data.data;
 }
 
 export async function reorderAdminProductImages(productId, imageIds) {

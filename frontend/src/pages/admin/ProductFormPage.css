@@ -225,6 +225,20 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
 }
 
+.product-image-tile .product-image-color {
+  width: 100%;
+  padding: 4px;
+  height: 34px;
+  font-size: 13px;
+}
+
+.product-image-warning {
+  margin: 8px 0;
+  color: #92400e;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .product-image-tile[draggable='true'] {
   cursor: grab;
 }

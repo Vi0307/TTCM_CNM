@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { findImageIndexForColor } from '../../utils/productImageColor.js';
 import { Link, useParams } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
 import { fetchProductDetail, getCachedProductDetail } from '../../api/productApi.js';
@@ -55,51 +56,6 @@ function getSwatchColor(colorName) {
   return '#64748b';
 }
 
-function toSlug(text) {
-  return (text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-const COLOR_FILE_ALIASES = {
-  bac: ['bac', 'xam', 'ghi'],
-  'xam-dam': ['xam-dam', 'xam', 'ghi'],
-  xam: ['xam', 'bac', 'ghi'],
-  'xanh-duong': ['xanh-duong', 'xanh'],
-  'xanh-nhat': ['xanh-nhat', 'xanh'],
-  'xanh-ngoc': ['xanh-ngoc', 'xanh'],
-  'xanh-reu': ['xanh-reu', 'xanh'],
-};
-
-function findImageIndexForColor(images, colorName) {
-  if (!colorName || !Array.isArray(images) || images.length === 0) return -1;
-  const colorSlug = toSlug(colorName);
-  if (!colorSlug) return -1;
-
-  const candidates = COLOR_FILE_ALIASES[colorSlug] || [
-    colorSlug,
-    colorSlug.split('-')[0],
-  ];
-
-  // 1. Ưu tiên khớp đúng token màu trong tên file (vd: -xanh-nhat., -trang., -den., -xam.)
-  for (const token of candidates) {
-    if (!token) continue;
-    const idx = images.findIndex((url) => {
-      const filename = (url.split('/').pop() || '').toLowerCase();
-      return filename.includes(`-${token}.`) || filename.includes(`-${token}-`);
-    });
-    if (idx !== -1) return idx;
-  }
-
-  // 2. Nếu không có ảnh riêng mang tên màu đó, giữ về ảnh đại diện đầu tiên (-ava) thay vì nhảy sang ảnh góc chụp khác
-  return 0;
-}
-
 function formatVnd(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return '';
@@ -121,6 +77,7 @@ function ProductDetailPage() {
   const [error, setError] = useState('');
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const thumbsRef = useRef(null);
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedSize, setSelectedSize] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -132,7 +89,6 @@ function ProductDetailPage() {
     async function loadDetail() {
       const applyDetail = (data) => {
         setDetail(data);
-        setActiveImageIndex(0);
         setQuantity(1);
 
         const variants = data?.product?.variants || [];
@@ -141,8 +97,7 @@ function ProductDetailPage() {
         const initColor = firstAvailable?.color || '';
         setSelectedColor(initColor);
         setSelectedSize(firstAvailable?.size || '');
-        const initImgIdx = findImageIndexForColor(imgs, initColor);
-        setActiveImageIndex(initImgIdx !== -1 ? initImgIdx : 0);
+        setActiveImageIndex(findImageIndexForColor(imgs, initColor, variants));
       };
 
       const cached = getCachedProductDetail(slug);
@@ -179,6 +134,16 @@ function ProductDetailPage() {
   const variants = product?.variants || [];
   const images = product?.images || [];
 
+  useEffect(() => {
+    const strip = thumbsRef.current;
+    const thumb = strip?.children[activeImageIndex];
+    if (!thumb) return;
+    const offset = thumb.offsetLeft - strip.scrollLeft;
+    if (offset < 0 || offset + thumb.offsetWidth > strip.clientWidth) {
+      strip.scrollLeft = thumb.offsetLeft - (strip.clientWidth - thumb.offsetWidth) / 2;
+    }
+  }, [activeImageIndex, product]);
+
   const uniqueColors = useMemo(
     () => Array.from(new Set(variants.map((v) => v.color).filter(Boolean))),
     [variants]
@@ -207,10 +172,7 @@ function ProductDetailPage() {
     if (preferred) {
       setSelectedSize(preferred.size);
     }
-    const matchedImageIdx = findImageIndexForColor(images, color);
-    if (matchedImageIdx !== -1) {
-      setActiveImageIndex(matchedImageIdx);
-    }
+    setActiveImageIndex(findImageIndexForColor(images, color, variants));
     setQuantity(1);
     setCartNotice({ type: '', text: '' });
   }
@@ -288,7 +250,7 @@ function ProductDetailPage() {
   const discountPercent = hasSale
     ? Math.round(((product.price - product.sale_price) / product.price) * 100)
     : 0;
-  const mainImage = images[activeImageIndex] || images[0] || null;
+  const mainImage = images[activeImageIndex] || null;
   const maxStock = activeVariant?.stock ?? 0;
 
   const specEntries = Object.entries(product.specifications || {});
@@ -319,6 +281,8 @@ function ProductDetailPage() {
                   alt={product.name}
                   className="detail-gallery-img"
                 />
+              ) : images.length > 0 ? (
+                <p>Chưa có ảnh cho màu này.</p>
               ) : product.type === 'accessory' ? (
                 <AccessorySvg type="helmet" className="detail-gallery-svg" />
               ) : (
@@ -330,9 +294,9 @@ function ProductDetailPage() {
               )}
             </div>
 
-            {images.length > 1 && (
-              <div className="detail-thumbs">
-                {images.slice(0, 6).map((imgUrl, idx) => (
+            {(images.length > 1 || (images.length === 1 && activeImageIndex < 0)) && (
+              <div className="detail-thumbs" ref={thumbsRef}>
+                {images.map((imgUrl, idx) => (
                   <button
                     key={imgUrl}
                     type="button"

@@ -43,6 +43,7 @@ Route::middleware($adminMiddleware)->group(function () {
     // Quản lý ảnh sản phẩm (tải nhiều ảnh, đổi thứ tự, xóa ảnh)
     Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
     Route::patch('/products/{product}/images', [ProductImageController::class, 'reorder']);
+    Route::patch('/images/{image}/color', [ProductImageController::class, 'updateColor']);
     Route::delete('/images/{image}', [ProductImageController::class, 'destroy']);
 
     Route::get('/reports', [ReportController::class, 'index']);

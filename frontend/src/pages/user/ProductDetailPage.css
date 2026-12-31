@@ -31,6 +31,10 @@
   margin-block-end: 3.5rem;
 }
 
+.detail-hero-grid > :first-child {
+  min-width: 0;
+}
+
 .detail-gallery-main {
   background-color: #ffffff;
   border: 1px solid var(--shop-border-light);
@@ -58,12 +62,16 @@
 }
 
 .detail-thumbs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  position: relative;
+  display: flex;
+  overflow-x: auto;
   gap: 0.625rem;
 }
 
 .detail-thumb-btn {
+  flex: 0 0 84px;
+  min-width: 0;
+  height: 63px;
   background-color: #ffffff;
   border: 1.5px solid var(--shop-border-light);
   border-radius: 8px;
