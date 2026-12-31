@@ -38,6 +38,12 @@ const EMPTY_BRAND_FORM = {
   removeLogo: false,
 };
 
+function hasDuplicateName(items, name, editingId) {
+  const normalize = (value) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const target = normalize(name);
+  return items.some((item) => item.id !== editingId && normalize(item.name) === target);
+}
+
 // Gom thông báo lỗi chung và lỗi từng trường từ phản hồi Axios/Laravel (422, 401, 403, mất mạng...).
 function parseApiError(error, fallbackMessage) {
   if (!error?.response) {
@@ -281,6 +287,7 @@ function CategoriesBrandsPage() {
       name: category.name || '',
       slug: category.slug || '',
       type: category.type || 'bicycle',
+      typeLocked: Number(category.products_count) > 0,
       is_active: Boolean(category.is_active),
     };
     setCategoryForm(nextForm);
@@ -336,6 +343,10 @@ function CategoriesBrandsPage() {
 
     if (!categoryForm.name.trim()) {
       setFieldErrors({ name: 'Vui lòng nhập tên danh mục.' });
+      return;
+    }
+    if (hasDuplicateName(categories, categoryForm.name, drawerState.editingId)) {
+      setFieldErrors({ name: 'Tên danh mục đã tồn tại.' });
       return;
     }
 
@@ -416,6 +427,10 @@ function CategoriesBrandsPage() {
 
     if (!brandForm.name.trim()) {
       setFieldErrors({ name: 'Vui lòng nhập tên hãng.' });
+      return;
+    }
+    if (hasDuplicateName(brands, brandForm.name, drawerState.editingId)) {
+      setFieldErrors({ name: 'Tên thương hiệu đã tồn tại.' });
       return;
     }
 
@@ -665,6 +680,7 @@ function CategoriesBrandsPage() {
                   type="search"
                   className="admin-search-box__input"
                   value={categorySearch}
+                maxLength={255}
                   onChange={(event) => setCategorySearch(event.target.value)}
                   placeholder="Tìm tên hoặc đường dẫn danh mục..."
                   aria-label="Tìm danh mục"
@@ -819,6 +835,7 @@ function CategoriesBrandsPage() {
                   type="search"
                   className="admin-search-box__input"
                   value={brandSearch}
+                maxLength={255}
                   onChange={(event) => setBrandSearch(event.target.value)}
                   placeholder="Tìm tên hoặc đường dẫn hãng..."
                   aria-label="Tìm hãng"
@@ -995,7 +1012,9 @@ function CategoriesBrandsPage() {
                 disabled={isSaving}
               />
               <p className="admin-field__hint">
-                Để trống sẽ tự tạo đường dẫn không dấu từ tên danh mục.
+                {drawerState.editingId
+                  ? 'Đổi tên hoặc để trống ô này sẽ giữ đường dẫn cũ.'
+                  : 'Để trống sẽ tự tạo đường dẫn không dấu từ tên danh mục.'}
               </p>
               {fieldErrors.slug && (
                 <p className="admin-field__error">{fieldErrors.slug}</p>
@@ -1018,11 +1037,14 @@ function CategoriesBrandsPage() {
                     type: event.target.value,
                   }))
                 }
-                disabled={isSaving}
+                disabled={isSaving || categoryForm.typeLocked}
               >
                 <option value="bicycle">Xe đạp</option>
                 <option value="accessory">Phụ kiện</option>
               </select>
+              {categoryForm.typeLocked && (
+                <p className="admin-field__hint">Không thể đổi loại vì danh mục đang có sản phẩm.</p>
+              )}
               {fieldErrors.type && (
                 <p className="admin-field__error">{fieldErrors.type}</p>
               )}

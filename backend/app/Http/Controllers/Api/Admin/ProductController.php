@@ -17,8 +17,22 @@ class ProductController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $perPage = (int) $request->integer('per_page', 10);
-        $perPage = max(1, min(50, $perPage));
+        $filters = $request->validate([
+            'category_id' => 'nullable|integer|min:1',
+            'brand_id' => 'nullable|integer|min:1',
+            'is_active' => 'nullable|in:0,1,true,false',
+            'is_featured' => 'nullable|in:0,1,true,false',
+            'page' => 'nullable|integer|between:1,1000000',
+            'per_page' => 'nullable|integer|between:1,50',
+        ], [
+            'category_id.*' => 'Mã danh mục phải là số nguyên dương.',
+            'brand_id.*' => 'Mã thương hiệu phải là số nguyên dương.',
+            'is_active.in' => 'Trạng thái bán không hợp lệ.',
+            'is_featured.in' => 'Trạng thái nổi bật không hợp lệ.',
+            'page.*' => 'Số trang phải là số nguyên từ 1 đến 1.000.000.',
+            'per_page.*' => 'Số sản phẩm mỗi trang phải là số nguyên từ 1 đến 50.',
+        ]);
+        $perPage = (int) ($filters['per_page'] ?? 10);
 
         $query = Product::query()
             ->select('products.*')
@@ -45,29 +59,18 @@ class ProductController extends Controller
                 'brand:id,name,slug,logo',
             ]);
 
-        if ($request->filled('search')) {
-            // Dùng LOWER(...) LIKE để hoạt động giống nhau trên cả PostgreSQL và SQLite khi chạy test.
-            $keyword = '%' . mb_strtolower(trim($request->string('search')->toString())) . '%';
-            $query->where(function ($subQuery) use ($keyword) {
-                $subQuery->whereRaw('LOWER(products.name) LIKE ?', [$keyword])
-                    ->orWhereRaw('LOWER(products.slug) LIKE ?', [$keyword]);
-            });
+        CatalogSearch::apply($query, $request);
+
+        foreach (['category_id', 'brand_id'] as $field) {
+            if (isset($filters[$field])) {
+                $query->where($field, (int) $filters[$field]);
+            }
         }
 
-        if ($request->filled('category_id')) {
-            $query->where('products.category_id', (int) $request->input('category_id'));
-        }
-
-        if ($request->filled('brand_id')) {
-            $query->where('products.brand_id', (int) $request->input('brand_id'));
-        }
-
-        if ($request->has('is_active') && $request->input('is_active') !== '') {
-            $query->where('products.is_active', filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN));
-        }
-
-        if ($request->has('is_featured') && $request->input('is_featured') !== '') {
-            $query->where('products.is_featured', filter_var($request->input('is_featured'), FILTER_VALIDATE_BOOLEAN));
+        foreach (['is_active', 'is_featured'] as $field) {
+            if (isset($filters[$field])) {
+                $query->where($field, $request->boolean($field));
+            }
         }
 
         $paginator = $query->orderByDesc('products.id')->paginate($perPage);

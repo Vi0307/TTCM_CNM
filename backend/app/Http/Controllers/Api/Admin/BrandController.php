@@ -26,14 +26,7 @@ class BrandController extends Controller
                     ->whereNull('products.deleted_at'),
             ]);
 
-        if ($request->filled('search')) {
-            // Dùng LOWER(...) LIKE để chạy giống nhau trên cả PostgreSQL và SQLite khi chạy test.
-            $keyword = '%' . mb_strtolower(trim($request->string('search')->toString())) . '%';
-            $query->where(function ($subQuery) use ($keyword) {
-                $subQuery->whereRaw('LOWER(name) LIKE ?', [$keyword])
-                    ->orWhereRaw('LOWER(slug) LIKE ?', [$keyword]);
-            });
-        }
+        CatalogSearch::apply($query, $request);
 
         $brands = $query->orderBy('id')->get();
 
@@ -64,6 +57,8 @@ class BrandController extends Controller
         if (Brand::where('slug', $slug)->exists()) {
             return $this->slugErrorResponse('Đường dẫn (slug) đã tồn tại, vui lòng chọn tên hoặc slug khác.');
         }
+
+        CatalogName::ensureAvailable(new Brand(), $validated['name']);
 
         $logoPath = null;
         if ($request->hasFile('logo')) {
@@ -121,6 +116,8 @@ class BrandController extends Controller
         if ($slugExists) {
             return $this->slugErrorResponse('Đường dẫn (slug) đã tồn tại, vui lòng chọn tên hoặc slug khác.');
         }
+
+        CatalogName::ensureAvailable($brand, $newName);
 
         $oldLogo = $brand->logo;
         $shouldDeleteOldLogo = false;

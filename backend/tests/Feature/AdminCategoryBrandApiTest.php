@@ -76,6 +76,54 @@ class AdminCategoryBrandApiTest extends TestCase
             ->assertStatus(403);
     }
 
+    public static function catalogLists(): array
+    {
+        return [['categories'], ['brands'], ['products']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogLists')]
+    public function test_catalog_search_treats_special_characters_literally(string $table): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach (['TEST-50%_!', 'TEST-500'] as $i => $name) {
+            $row = ['name' => $name, 'slug' => "test-slug-$i"];
+            $category = DB::table('categories')->insertGetId($row);
+            $brand = DB::table('brands')->insertGetId($row);
+            DB::table('products')->insert($row + [
+                'category_id' => $category, 'brand_id' => $brand, 'price' => 100000,
+            ]);
+        }
+        foreach (['%', '_', '!', '50%_!', 'SLUG-0'] as $term) {
+            $this->getJson("/api/admin/{$table}?search=".rawurlencode($term))
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'TEST-50%_!');
+        }
+        $this->getJson("/api/admin/{$table}?search=")->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogLists')]
+    public function test_catalog_rejects_invalid_search(string $table): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach (['search[]=x', 'search='.str_repeat('a', 256)] as $query) {
+            $this->getJson("/api/admin/{$table}?{$query}")
+                ->assertUnprocessable()->assertJsonValidationErrors('search');
+        }
+    }
+
+    public function test_category_validates_filters_and_keeps_zero_as_hidden(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $this->getJson('/api/admin/categories?type=wrong&is_active=abc')
+            ->assertUnprocessable()->assertJsonValidationErrors(['type', 'is_active']);
+        foreach ([0, 1] as $active) {
+            Category::create(['name' => "TEST-$active", 'slug' => "test-$active",
+                'type' => 'bicycle', 'is_active' => $active]);
+        }
+        $this->getJson('/api/admin/categories?type=bicycle&is_active=0')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'TEST-0');
+        $this->getJson('/api/admin/categories?is_active=')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_admin_can_crud_category_with_auto_slug_and_active_toggle(): void
     {
         // Thêm danh mục "Mũ bảo hiểm" là phụ kiện -> tự tạo slug tiếng Việt
@@ -101,7 +149,7 @@ class AdminCategoryBrandApiTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.slug', 'mu-bao-hiem');
 
-        // Sửa tên và ẩn danh mục -> slug tự cập nhật theo tên mới
+        // Đổi tên và ẩn danh mục vẫn giữ đường dẫn ban đầu.
         $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/categories/{$categoryId}", [
                 'name' => 'Mũ bảo hiểm thể thao',
@@ -109,7 +157,8 @@ class AdminCategoryBrandApiTest extends TestCase
                 'is_active' => false,
             ])
             ->assertOk()
-            ->assertJsonPath('data.slug', 'mu-bao-hiem-the-thao')
+            ->assertJsonPath('data.name', 'Mũ bảo hiểm thể thao')
+            ->assertJsonPath('data.slug', 'mu-bao-hiem')
             ->assertJsonPath('data.is_active', false);
 
         // Xóa khi chưa có sản phẩm
@@ -118,6 +167,69 @@ class AdminCategoryBrandApiTest extends TestCase
             ->assertOk();
 
         $this->assertDatabaseMissing('categories', ['id' => $categoryId]);
+    }
+
+    public function test_empty_category_can_change_type_without_losing_custom_slug(): void
+    {
+        $category = Category::create([
+            'name' => 'TEST-Xe',
+            'slug' => 'test-custom',
+            'type' => 'bicycle',
+        ]);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson("/api/admin/categories/{$category->id}", [
+                'name' => 'TEST-Phụ kiện',
+                'slug' => null,
+                'type' => 'accessory',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.type', 'accessory')
+            ->assertJsonPath('data.slug', 'test-custom');
+    }
+
+    public static function catalogNameCases(): array
+    {
+        return [
+            'thêm danh mục' => ['categories', false],
+            'sửa danh mục' => ['categories', true],
+            'thêm hãng' => ['brands', false],
+            'sửa hãng' => ['brands', true],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('catalogNameCases')]
+    public function test_rejects_duplicate_name_even_with_another_slug(string $table, bool $editing): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $url = "/api/admin/{$table}";
+        $extra = $table === 'categories' ? ['type' => 'bicycle', 'is_active' => false] : [];
+        DB::table($table)->insert(['name' => 'TEST-Đường   Phố', 'slug' => 'test-original'] + $extra);
+        $id = DB::table($table)->insertGetId(['name' => 'TEST-Khác', 'slug' => 'test-other'] + $extra);
+
+        foreach (['TEST-Đường   Phố', '  test-đƯỜNG phố  ', "TEST-Đường\tPhố"] as $name) {
+            $payload = ['name' => $name, 'slug' => 'test-new'] + $extra;
+            $response = $editing
+                ? $this->putJson("{$url}/{$id}", $payload)
+                : $this->postJson($url, $payload);
+            $response->assertUnprocessable()->assertJsonValidationErrors('name');
+        }
+
+        $this->assertDatabaseCount($table, 2);
+        $this->assertDatabaseHas($table, ['id' => $id, 'name' => 'TEST-Khác', 'slug' => 'test-other']);
+    }
+
+    public function test_catalog_name_check_ignores_current_id_and_keeps_tables_and_accents_separate(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach (['categories', 'brands'] as $table) {
+            $url = "/api/admin/{$table}";
+            $extra = $table === 'categories' ? ['type' => 'accessory'] : [];
+            $id = $this->postJson($url, ['name' => 'TEST-Đá', 'slug' => 'test-da'] + $extra)
+                ->assertCreated()->json('data.id');
+            $this->putJson("{$url}/{$id}", ['name' => 'TEST-ĐÁ', 'slug' => 'test-da'])->assertOk();
+            $this->postJson($url, ['name' => 'TEST-Đà', 'slug' => 'test-da-2'] + $extra)->assertCreated();
+        }
     }
 
     public function test_category_rejects_duplicate_slug(): void
@@ -153,6 +265,40 @@ class AdminCategoryBrandApiTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['slug']);
+    }
+
+    public function test_category_with_products_can_be_renamed_but_not_retyped(): void
+    {
+        $category = Category::create([
+            'name' => 'TEST-Xe đạp',
+            'slug' => 'test-xe',
+            'type' => 'bicycle',
+        ]);
+        $brand = Brand::create(['name' => 'TEST-Hãng', 'slug' => 'test-hang']);
+        DB::table('products')->insert([
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'name' => 'TEST-Xe đang ẩn',
+            'slug' => 'test-xe-dang-an',
+            'price' => 100000,
+            'is_active' => false,
+        ]);
+
+        $url = "/api/admin/categories/{$category->id}";
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson($url, ['type' => 'accessory', 'name' => 'TEST-Không lưu'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('type');
+        $this->assertDatabaseHas('categories', [
+            'id' => $category->id, 'type' => 'bicycle', 'name' => 'TEST-Xe đạp',
+        ]);
+
+        $this->putJson($url, ['type' => 'bicycle', 'name' => 'TEST-Xe mới', 'is_active' => false])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'TEST-Xe mới')
+            ->assertJsonPath('data.slug', 'test-xe')
+            ->assertJsonPath('data.products_count', 1)
+            ->assertJsonPath('data.is_active', false);
     }
 
     public function test_cannot_delete_category_that_still_has_products(): void

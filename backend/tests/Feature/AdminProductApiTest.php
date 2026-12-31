@@ -96,6 +96,30 @@ class AdminProductApiTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_product_filters_reject_bad_values_and_keep_zero_as_hidden(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $url = '/api/admin/products?';
+        $this->getJson($url.'category_id=abc&brand_id=-1&is_active=abc&is_featured=2&page=-1&per_page=51')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['category_id', 'brand_id', 'is_active', 'is_featured', 'page', 'per_page'])
+            ->assertJsonPath('errors.category_id.0', 'Mã danh mục phải là số nguyên dương.')
+            ->assertJsonPath('errors.per_page.0', 'Số sản phẩm mỗi trang phải là số nguyên từ 1 đến 50.');
+        $this->getJson($url.'category_id[]=1&brand_id=0&page=1000001&per_page=0')
+            ->assertUnprocessable()->assertJsonValidationErrors(['category_id', 'brand_id', 'page', 'per_page']);
+
+        foreach ([0, 1] as $active) {
+            DB::table('products')->insert([
+                'name' => "TEST-$active", 'slug' => "test-$active", 'price' => 100000,
+                'category_id' => $this->bikeCategory->id, 'brand_id' => $this->brandMerida->id,
+                'is_active' => $active, 'is_featured' => !$active,
+            ]);
+        }
+        $this->getJson($url.'is_active=0&is_featured=true')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'TEST-0');
+        $this->getJson($url.'is_active=&is_featured=')->assertOk()->assertJsonCount(2, 'data');
+    }
+
     public function test_admin_can_create_bicycle_with_two_sizes_and_accessory_without_size_then_filter_and_paginate(): void
     {
         // 1. Tạo xe đạp có 2 size
