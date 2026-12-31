@@ -45,6 +45,9 @@ class CategoryController extends Controller
         CatalogSearch::apply($query, $request);
 
         $categories = $query->orderBy('id')->get();
+        foreach ($categories as $category) {
+            $category->setAttribute('size_rule', VariantSize::rule($category));
+        }
 
         return response()->json([
             'data' => $categories,

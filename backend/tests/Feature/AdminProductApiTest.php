@@ -70,8 +70,8 @@ class AdminProductApiTest extends TestCase
         ]);
 
         $this->bikeCategory = Category::create([
-            'name' => 'Xe đạp đua',
-            'slug' => 'xe-dap-dua',
+            'name' => 'TEST-Xe tùy chọn',
+            'slug' => 'test-xe-tuy-chon',
             'type' => Category::TYPE_BICYCLE,
             'is_active' => true,
         ]);
@@ -252,7 +252,7 @@ class AdminProductApiTest extends TestCase
                 'brand_id' => $this->brandMerida->id,
                 'name' => 'Xe Xóa Mềm',
                 'price' => 6000000,
-                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => 3]],
+                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => 3, 'min_height' => 150, 'max_height' => 165]],
             ])
             ->assertStatus(201);
 
@@ -270,10 +270,391 @@ class AdminProductApiTest extends TestCase
                 'brand_id' => $this->brandMerida->id,
                 'name' => 'Xe Xóa Mềm',
                 'price' => 6000000,
-                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => 3]],
+                'variants' => [['size' => 'M', 'color' => 'Đen', 'stock' => 3, 'min_height' => 150, 'max_height' => 165]],
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['slug']);
+    }
+
+    public static function sizeCases(): array
+    {
+        // Gồm các size trong CatalogSeeder, hai đầu khoảng cho phép và ví dụ sai.
+        return [
+            ['xe-dap-dia-hinh', 'bicycle', ['13', '16', '17', '22'], ['', 'S', '12', '23', '16.5']],
+            ['xe-dap-duong-pho', 'bicycle', ['40', '45', '46', '47', '48', '62'], ['39', '63', 'XXS']],
+            ['xe-dap-dua', 'bicycle', ['40', '46', '48', '49', '51', '62', 'XXS', '3XS'], ['S', '39', '63']],
+            ['xe-dap-gap', 'bicycle', ['14 inch', '16 inch', '20 inch'], ['', '16', '18 inch']],
+            ['bo-khung', 'accessory', ['XS', 'S', 'M', 'L', 'XL'], ['', 'XXL', '42']],
+            ['bo-phanh', 'accessory', [''], ['S']],
+            ['bo-truyen-dong', 'accessory', [''], ['42']],
+            ['ghi-dong', 'accessory', ['42cm', '44cm', '78cm', '380x100mm', '400x100mm', '400x110mm'], ['', '42', '0cm', '380x0mm']],
+            ['test-xe-moi', 'bicycle', ['M', '15'], ['']],
+            ['test-phu-kien-moi', 'accessory', ['', 'XL'], [str_repeat('X', 51)]],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('sizeCases')]
+    public function test_sizes_follow_category_slug(string $slug, string $type, array $valid, array $invalid): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $category = Category::create(['name' => 'TEST-Đổi tên', 'slug' => $slug, 'type' => $type]);
+        $body = ['category_id' => $category->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Size', 'price' => 100000];
+        $row = fn ($size) => ['size' => $size, 'color' => 'Đen', 'stock' => 1]
+            + ($type === 'bicycle' ? ['min_height' => 150, 'max_height' => 170] : []);
+        foreach ($invalid as $size) {
+            $this->postJson('/api/admin/products', $body + ['variants' => [$row($size)]])
+                ->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        }
+        $this->postJson('/api/admin/products', $body + ['variants' => array_map($row, $valid)])
+            ->assertCreated()->assertJsonCount(count($valid), 'data.variants');
+    }
+
+    public function test_category_change_rechecks_sizes_even_when_variants_are_omitted(): void
+    {
+        $product = $this->createVersionedProduct();
+        $category = Category::create(['name' => 'TEST-Gấp', 'slug' => 'xe-dap-gap', 'type' => 'bicycle']);
+        $url = '/api/admin/products/'.$product['id'];
+        $body = ['category_id' => $category->id, 'version' => $product['version']];
+        $this->putJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->putJson($url, $body + ['variants' => $product['variants']])
+            ->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'category_id' => $this->bikeCategory->id]);
+        $product['variants'][0]['size'] = '16 inch';
+        $this->putJson($url, $body + ['variants' => $product['variants']])->assertOk();
+    }
+
+    public function test_invalid_existing_size_must_be_corrected_before_saving(): void
+    {
+        $product = $this->createVersionedProduct();
+        $this->bikeCategory->update(['slug' => 'xe-dap-dia-hinh']);
+        $url = '/api/admin/products/'.$product['id'];
+        $form = $this->getJson($url)->json('data');
+        $row = $form['variants'][0];
+        $changes = ['description' => 'TEST-Mô tả', 'version' => $form['version']];
+        $this->putJson($url, $changes + ['variants' => [$row]])
+            ->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->putJson($url, $changes)->assertUnprocessable()->assertJsonValidationErrors('variants.0.size');
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'description' => null]);
+        $row['size'] = '17';
+        $this->putJson($url, $changes + ['variants' => [$row]])->assertOk();
+        $this->assertDatabaseHas('product_variants', ['id' => $row['id'], 'size' => '17', 'stock' => 10]);
+    }
+
+    public static function invalidSpecifications(): array
+    {
+        return [
+            'thiếu tên' => [['  ' => 'Nhôm'], 'specifications.0.label'],
+            'thiếu giá trị' => [['Khung' => null], 'specifications.0.value'],
+            'chỉ có khoảng trắng' => [['Khung' => '   '], 'specifications.0.value'],
+            'giá trị lồng nhau' => [['Phanh' => ['loại' => 'Đĩa']], 'specifications.0.value'],
+            'giá trị đúng sai' => [['Khung' => true], 'specifications.0.value'],
+            'danh sách không có tên' => [['Nhôm', 'Đĩa'], 'specifications.0.label'],
+            'hai dòng giống hệt tên' => [[
+                ['label' => 'Phanh', 'value' => 'Đĩa'], ['label' => 'Phanh', 'value' => 'Cơ'],
+            ], 'specifications.1.label'],
+            'dòng thiếu giá trị' => [[['label' => 'Khung']], 'specifications.0.value'],
+            'dòng thiếu tên' => [[['value' => 'Thép']], 'specifications.0.label'],
+            'tên chỉ có số' => [[['label' => '0', 'value' => 'Thép']], 'specifications.0.label'],
+            'trùng khóa cũ khi thay gạch dưới bằng dấu cách' => [
+                ['chat_lieu_khung' => 'Nhôm', 'Chat lieu khung' => 'Thép'], 'specifications.1.label',
+            ],
+            'trùng tên' => [['Chất liệu' => 'Nhôm', ' chất   LIỆU ' => 'Thép'], 'specifications.1.label'],
+            'trùng tên hiển thị cũ' => [['chat_lieu_khung' => 'Nhôm', 'Chất liệu khung' => 'Thép'], 'specifications.1.label'],
+            'trùng tên có chú thích' => [['reach' => '40', 'Độ vươn (Reach)' => '50'], 'specifications.1.label'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidSpecifications')]
+    public function test_invalid_specifications_cannot_be_created_or_overwrite_a_product(array $specs, string $field): void
+    {
+        $product = $this->createVersionedProduct();
+        $this->putJson('/api/admin/products/'.$product['id'], [
+            'version' => $product['version'], 'specifications' => $specs, 'description' => 'TEST-Không được lưu',
+        ])->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'description' => null]);
+        $this->postJson('/api/admin/products', [
+            'category_id' => $this->accessoryCategory->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Thông số', 'price' => 100000, 'variants' => [['stock' => 5]],
+            'specifications' => $specs,
+        ])->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->assertDatabaseCount('products', 1);
+    }
+
+    public function test_specifications_keep_original_keys_and_zero_and_can_be_removed(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $specs = [['label' => 'chat_lieu_khung', 'value' => 'Nhôm'], ['label' => ' Số   lần ', 'value' => '0']];
+        $expected = ['chat_lieu_khung' => 'Nhôm', 'Số lần' => '0'];
+        $this->putJson($url, ['version' => $product['version'], 'specifications' => $specs])
+            ->assertOk()->assertJsonPath('data.specifications', $expected);
+        $form = $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.specification_labels.chat_lieu_khung', 'Chất liệu khung')->json('data');
+        $saved = $this->putJson($url, ['version' => $form['version'], 'is_featured' => true])
+            ->assertOk()->assertJsonPath('data.specifications', $expected)->json('data');
+        $this->putJson($url, ['version' => $saved['version'], 'specifications' => null])
+            ->assertOk()->assertJsonPath('data.specifications', null);
+    }
+
+    public static function invalidAmounts(): array
+    {
+        return [
+            'thiếu giá' => ['price', null],
+            'giá bằng 0' => ['price', 0],
+            'giá âm' => ['price', -1],
+            'giá sai kiểu' => ['price', true],
+            'giá vượt giới hạn' => ['price', '10000000000000'],
+            'giá lẻ quá hai chữ số' => ['price', '12000.001'],
+            'giá dạng số mũ' => ['price', '1e5'],
+            'giá giảm bằng 0' => ['sale_price', '0.00'],
+            'giá giảm âm' => ['sale_price', -10],
+            'giá giảm quá lớn' => ['sale_price', '10000000000000'],
+            'giá giảm lẻ quá hai chữ số' => ['sale_price', 0.009],
+            'giá giảm bằng giá gốc' => ['sale_price', 10000],
+            'giá giảm cao hơn giá gốc' => ['sale_price', 10001],
+            'tồn kho trống' => ['stock', null],
+            'tồn kho âm' => ['stock', -1],
+            'tồn kho lẻ' => ['stock', 1.5],
+            'tồn kho sai kiểu' => ['stock', true],
+            'tồn kho vượt giới hạn' => ['stock', 2147483648],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidAmounts')]
+    public function test_invalid_amounts_are_blocked_on_create_and_update(string $field, mixed $value): void
+    {
+        $product = $this->createVersionedProduct();
+        $body = [
+            'category_id' => $this->bikeCategory->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Giá và kho', 'price' => 10000, 'variants' => $product['variants'],
+        ];
+        if ($field === 'stock') {
+            $body['variants'][0]['stock'] = $value;
+            $field = 'variants.0.stock';
+        } else {
+            $body[$field] = $value;
+        }
+        $this->putJson('/api/admin/products/'.$product['id'], ['version' => $product['version']] + $body)
+            ->assertUnprocessable()->assertJsonValidationErrors($field);
+        unset($body['variants'][0]['id']);
+        $this->postJson('/api/admin/products', $body)->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->assertDatabaseCount('products', 1);
+        $this->assertDatabaseHas('product_variants', ['id' => $product['variants'][0]['id'], 'stock' => 10]);
+    }
+
+    public function test_amount_limits_and_partial_price_updates(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $row = $product['variants'][0];
+        $row['stock'] = 2147483647;
+        $saved = $this->putJson($url, [
+            'version' => $product['version'], 'price' => '9999999999999.99',
+            'sale_price' => '9999999999999.98', 'variants' => [$row],
+        ])->assertOk()->assertJsonPath('data.variants.0.stock', 2147483647)
+            ->assertJsonPath('data.price', 9999999999999.99)
+            ->assertJsonPath('data.sale_price', 9999999999999.98)->json('data');
+
+        $this->putJson($url, ['version' => $saved['version'], 'price' => 100])
+            ->assertUnprocessable()->assertJsonValidationErrors('sale_price');
+        $row['stock'] = 0;
+        $this->putJson($url, [
+            'version' => $saved['version'], 'price' => '0.01', 'sale_price' => null, 'variants' => [$row],
+        ])->assertOk()->assertJsonPath('data.price', 0.01)->assertJsonPath('data.sale_price', null)
+            ->assertJsonPath('data.variants.0.stock', 0);
+    }
+
+    public function test_json_numbers_at_the_price_limit_keep_both_decimal_digits(): void
+    {
+        $product = $this->createVersionedProduct();
+        $this->putJson('/api/admin/products/'.$product['id'], [
+            'version' => $product['version'], 'price' => 9999999999999.99, 'sale_price' => 9999999999999.98,
+        ])->assertOk()->assertJsonPath('data.price', 9999999999999.99)
+            ->assertJsonPath('data.sale_price', 9999999999999.98);
+    }
+
+    public static function invalidBikeRows(): array
+    {
+        return [
+            'size trống' => [['size' => ' '], 'size'],
+            'màu trống' => [['color' => '  '], 'color'],
+            'màu sai kiểu' => [['color' => ['Đen']], 'color'],
+            'màu quá dài' => [['color' => str_repeat('Đ', 51)], 'color'],
+            'ẩn vẫn phải có màu' => [['color' => null, 'is_active' => false], 'color'],
+            'thiếu cả hai chiều cao' => [['min_height' => null, 'max_height' => null], 'min_height'],
+            'thiếu từ' => [['min_height' => null], 'min_height'],
+            'thiếu đến' => [['max_height' => null], 'max_height'],
+            'dưới 100' => [['min_height' => 99], 'min_height'],
+            'số âm' => [['min_height' => -1], 'min_height'],
+            'trên 230' => [['max_height' => 231], 'max_height'],
+            'số rất lớn' => [['max_height' => 9999999999], 'max_height'],
+            'bằng nhau' => [['max_height' => 150], 'max_height'],
+            'ngược' => [['max_height' => 149], 'max_height'],
+            'số lẻ' => [['min_height' => 150.5], 'min_height'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidBikeRows')]
+    public function test_bike_variant_constraints_on_create_and_update(array $changes, string $field): void
+    {
+        $product = $this->createVersionedProduct();
+        $row = $changes + $product['variants'][0];
+        $this->putJson('/api/admin/products/'.$product['id'], [
+            'version' => $product['version'], 'variants' => [$row],
+        ])->assertUnprocessable()->assertJsonValidationErrors("variants.0.$field");
+        unset($row['id']);
+        $this->postJson('/api/admin/products', [
+            'category_id' => $this->bikeCategory->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Xe thiếu dữ liệu', 'price' => 10000, 'variants' => [$row],
+        ])->assertUnprocessable()->assertJsonValidationErrors("variants.0.$field");
+    }
+
+    public function test_variant_pair_ignores_case_and_extra_spaces(): void
+    {
+        $product = $this->createVersionedProduct();
+        $row = ['size' => 'S', 'color' => 'Đen đỏ', 'stock' => 1, 'min_height' => 100, 'max_height' => 230];
+        foreach ([['size' => 's', 'color' => 'đen ĐỎ'], ['color' => ' Đen   đỏ ']] as $changes) {
+            $this->putJson('/api/admin/products/'.$product['id'], [
+                'version' => $product['version'], 'variants' => [$row, $changes + $row],
+            ])->assertUnprocessable()->assertJsonValidationErrors('variants.1');
+        }
+    }
+
+    public function test_bike_height_matches_across_colors_for_one_size(): void
+    {
+        $product = $this->createVersionedProduct();
+        $row = ['size' => 'S', 'color' => 'Đen', 'stock' => 1, 'min_height' => 100, 'max_height' => 230];
+        $second = ['size' => 's', 'color' => 'Đỏ'] + $row;
+        $url = '/api/admin/products/'.$product['id'];
+        foreach (['min_height', 'max_height'] as $field) {
+            $this->putJson($url, ['version' => $product['version'], 'variants' => [$row, [$field => 160] + $second]])
+                ->assertUnprocessable()->assertJsonValidationErrors("variants.1.$field");
+        }
+        $this->putJson($url, ['version' => $product['version'], 'variants' => [$row, $second]])->assertOk();
+    }
+
+    public function test_accessory_rejects_heights_even_on_category_only_update(): void
+    {
+        $product = $this->createVersionedProduct();
+        $body = ['version' => $product['version'], 'category_id' => $this->accessoryCategory->id];
+        $url = '/api/admin/products/'.$product['id'];
+        $this->putJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('variants.0.min_height');
+        $this->putJson($url, $body + ['variants' => [['stock' => 0, 'max_height' => 165]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('variants.0.max_height');
+        $this->putJson($url, $body + ['variants' => [['stock' => 0]]])->assertOk();
+    }
+
+    public function test_variant_colors_are_distinct_nonempty_and_exclude_deleted_products(): void
+    {
+        $product = $this->createVersionedProduct();
+        $this->postJson('/api/admin/products', [
+            'category_id' => $this->accessoryCategory->id, 'brand_id' => $this->brandMerida->id,
+            'name' => 'TEST-Màu phụ kiện', 'price' => 10000,
+            'variants' => [['stock' => 1], ['stock' => 1, 'color' => ' Xám   đậm '],
+                ['size' => 'M', 'stock' => 1, 'color' => 'xám đậm']],
+        ])->assertCreated()->assertJsonPath('data.variants.1.color', 'Xám đậm');
+        $this->getJson('/api/admin/products/colors')->assertOk()->assertJsonCount(2, 'data');
+        $this->deleteJson('/api/admin/products/'.$product['id'])->assertOk();
+        $this->getJson('/api/admin/products/colors')->assertOk()->assertExactJson(['data' => ['Xám đậm']]);
+    }
+
+    private function createVersionedProduct(): array
+    {
+        return $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/admin/products', [
+                'category_id' => $this->bikeCategory->id,
+                'brand_id' => $this->brandMerida->id,
+                'name' => 'TEST-Xe hai tab',
+                'price' => 100000,
+                'variants' => [
+                    ['size' => '49', 'color' => 'Đen', 'stock' => 10, 'min_height' => 150, 'max_height' => 165],
+                ],
+            ])->assertCreated()->json('data');
+    }
+
+    public function test_stale_form_cannot_restore_stock_after_checkout(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $form = $this->getJson($url)->assertOk()->json('data');
+        $id = $form['variants'][0]['id'];
+        // Chỉ trừ kho như khi khách mua hàng, giữ nguyên updated_at của cả hai bảng.
+        DB::table('product_variants')->where('id', $id)->decrement('stock');
+
+        $this->putJson($url, [
+            'version' => $form['version'] ?? null,
+            'description' => 'TEST-Không lưu',
+            'variants' => $form['variants'],
+        ])->assertStatus(409)->assertJsonStructure(['message']);
+        $this->assertDatabaseHas('product_variants', ['id' => $id, 'stock' => 9]);
+        $this->assertDatabaseHas('products', ['id' => $product['id'], 'description' => null]);
+    }
+
+    public function test_second_tab_must_reload_before_saving_over_a_new_price(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $old = $this->getJson($url)->json('data.version');
+        $new = $this->putJson($url, ['version' => $old, 'price' => 120000])
+            ->assertOk()->json('data.version');
+
+        $this->putJson($url, ['version' => $old, 'price' => 100000, 'description' => 'TEST-B'])
+            ->assertStatus(409);
+        $this->assertNotSame($old, $new);
+        $this->getJson($url)->assertJsonPath('data.version', $new);
+        $this->putJson($url, ['version' => $new, 'description' => 'TEST-B'])
+            ->assertOk()->assertJsonPath('data.price', 120000)->assertJsonPath('data.description', 'TEST-B');
+    }
+
+    public function test_version_is_required_and_list_toggles_use_the_latest_version(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $this->putJson($url, ['price' => 1])->assertUnprocessable()->assertJsonValidationErrors('version');
+        $list = $this->getJson('/api/admin/products')->assertOk()->json('data.0');
+        $this->assertSame($product['version'], $list['version']);
+        $this->assertArrayNotHasKey('variants', $list);
+        $new = $this->putJson($url, ['version' => $list['version'], 'is_featured' => true])
+            ->assertOk()->json('data.version');
+        $this->putJson($url, ['version' => $list['version'], 'is_active' => false])->assertStatus(409);
+        $this->putJson($url, ['version' => $new, 'is_active' => false])
+            ->assertOk()->assertJsonPath('data.is_featured', true)->assertJsonPath('data.is_active', false);
+    }
+
+    public function test_duplicate_variant_id_cannot_overwrite_a_row_twice(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $variant = $product['variants'][0];
+        $other = array_replace($variant, ['size' => '51', 'stock' => 1]);
+        $this->putJson($url, ['version' => $product['version'] ?? null, 'variants' => [$variant, $other]])
+            ->assertUnprocessable()->assertJsonValidationErrors('variants.1.id');
+        $this->assertDatabaseHas('product_variants', ['id' => $variant['id'], 'size' => '49', 'stock' => 10]);
+    }
+
+    public function test_new_row_can_reuse_old_size_without_taking_the_edited_rows_id(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $variant = $product['variants'][0];
+        $other = array_replace($variant, ['size' => '51', 'stock' => 1]);
+        unset($variant['id']);
+        $this->putJson($url, ['version' => $product['version'], 'variants' => [$variant, $other]])
+            ->assertOk()->assertJsonCount(2, 'data.variants');
+        $this->assertDatabaseHas('product_variants', ['id' => $other['id'], 'size' => '51', 'stock' => 1]);
+        $this->assertDatabaseHas('product_variants', ['product_id' => $product['id'], 'size' => '49', 'stock' => 10]);
+    }
+
+    public function test_changing_only_variant_color_invalidates_the_old_form(): void
+    {
+        $product = $this->createVersionedProduct();
+        $url = '/api/admin/products/'.$product['id'];
+        $variant = $product['variants'][0];
+        DB::table('product_variants')->where('id', $variant['id'])->update(['color' => 'Đỏ']);
+        $this->putJson($url, ['version' => $product['version'], 'variants' => [$variant]])
+            ->assertStatus(409);
+        $this->assertDatabaseHas('product_variants', ['id' => $variant['id'], 'color' => 'Đỏ', 'stock' => 10]);
     }
 
     public function test_variant_in_order_or_cart_is_hidden_not_deleted_and_reactivated_when_readded(): void
@@ -285,9 +666,9 @@ class AdminProductApiTest extends TestCase
                 'name' => 'Xe Đua Test Biến Thể',
                 'price' => 9000000,
                 'variants' => [
-                    ['size' => 'S', 'color' => 'Đen', 'stock' => 5],
-                    ['size' => 'M', 'color' => 'Đỏ', 'stock' => 4],
-                    ['size' => 'L', 'color' => 'Xanh', 'stock' => 3],
+                    ['size' => 'S', 'color' => 'Đen', 'stock' => 5, 'min_height' => 150, 'max_height' => 165],
+                    ['size' => 'M', 'color' => 'Đỏ', 'stock' => 4, 'min_height' => 150, 'max_height' => 165],
+                    ['size' => 'L', 'color' => 'Xanh', 'stock' => 3, 'min_height' => 150, 'max_height' => 165],
                 ],
             ])
             ->assertStatus(201);
@@ -339,10 +720,17 @@ class AdminProductApiTest extends TestCase
         // Gửi PUT bỏ hết S, M, L và chỉ giữ lại biến thể mới XL:
         // -> S (trong đơn) & M (trong giỏ) phải chuyển is_active = false, KHÔNG xóa;
         // -> L (chưa dùng ở đâu) bị xóa hẳn.
+        // Size S đã có trong đơn nên sẽ chỉ bị ẩn. Màu mới vẫn phải khớp chiều cao của dòng đó.
+        $this->putJson("/api/admin/products/{$productId}", [
+            'version' => $createRes->json('data.version'),
+            'variants' => [['size' => 'S', 'color' => 'Đỏ', 'stock' => 2, 'min_height' => 160, 'max_height' => 175]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('variants');
+
         $updateRes = $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/products/{$productId}", [
+                'version' => $createRes->json('data.version'),
                 'variants' => [
-                    ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7],
+                    ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7, 'min_height' => 150, 'max_height' => 165],
                 ],
             ]);
 
@@ -359,9 +747,10 @@ class AdminProductApiTest extends TestCase
         // Thêm lại size S + màu Đen (không truyền id) -> phải bật lại chính biến thể S cũ (is_active = true), không tạo bản trùng
         $reactivateRes = $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/products/{$productId}", [
+                'version' => $updateRes->json('data.version'),
                 'variants' => [
-                    ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7],
-                    ['size' => 'S', 'color' => 'Đen', 'stock' => 9],
+                    ['size' => 'XL', 'color' => 'Trắng', 'stock' => 7, 'min_height' => 150, 'max_height' => 165],
+                    ['size' => 'S', 'color' => 'Đen', 'stock' => 9, 'min_height' => 150, 'max_height' => 165],
                 ],
             ]);
 
@@ -379,6 +768,7 @@ class AdminProductApiTest extends TestCase
         // Bật/tắt nhanh nổi bật và ẩn/hiện không gửi variants -> vẫn giữ nguyên biến thể
         $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/admin/products/{$productId}", [
+                'version' => $reactivateRes->json('data.version'),
                 'is_featured' => true,
                 'is_active' => false,
             ])

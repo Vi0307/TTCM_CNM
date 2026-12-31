@@ -16,7 +16,9 @@ import {
   updateAdminProduct,
   uploadAdminProductImage,
 } from '../../api/adminProductApi.js';
-import { resolveAssetUrl } from '../../api/axiosClient.js';
+import axiosClient, { resolveAssetUrl } from '../../api/axiosClient.js';
+import QuickVariants from './QuickVariants.jsx';
+import { cleanLabel, heightErrors, labelKey, pairKey, sizeFits } from './variantRules.js';
 import AdminIconButton from '../../components/admin/AdminIconButton.jsx';
 import AdminToast from '../../components/admin/AdminToast.jsx';
 import ConfirmDeleteModal from '../../components/admin/ConfirmDeleteModal.jsx';
@@ -25,57 +27,15 @@ import './ProductFormPage.css';
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-// Bản đồ đổi tên hiển thị dễ đọc cho 34 khóa thông số có trong database; khi lưu vẫn giữ nguyên khóa gốc.
-const SPEC_DISPLAY_LABELS = {
-  bo_truyen_dong: 'Bộ truyền động',
-  chainstay: 'Chiều dài đuôi sau (Chainstay)',
-  chat_lieu: 'Chất liệu',
-  chat_lieu_khung: 'Chất liệu khung',
-  chieu_dai_ong: 'Chiều dài ống',
-  chieu_rong: 'Chiều rộng',
-  dau_phanh: 'Dầu phanh',
-  doi_tuong_su_dung: 'Đối tượng sử dụng',
-  dui_dia: 'Đùi đĩa',
-  dui_dia_tuong_thich: 'Đùi đĩa tương thích',
-  duong_kinh_co: 'Đường kính cổ',
-  duong_kinh_kep: 'Đường kính kẹp',
-  duong_kinh_tay_nam: 'Đường kính tay nắm',
-  hang_san_xuat: 'Hãng sản xuất',
-  he_thong_phanh: 'Hệ thống phanh',
-  kich_co: 'Kích cỡ',
-  kich_co_khung: 'Kích cỡ khung',
-  kich_thuoc: 'Kích thước',
-  kich_thuoc_banh: 'Kích thước bánh',
-  kich_thuoc_lop_toi_da: 'Kích thước lốp tối đa',
-  lip_tuong_thich: 'Líp tương thích',
-  loai_phu_tung: 'Loại phụ tùng',
-  loai_xe: 'Loại xe',
-  mau_sac: 'Màu sắc',
-  model: 'Model',
-  nguon: 'Nguồn tham khảo',
-  phuoc: 'Phuộc',
-  reach: 'Độ vươn (Reach)',
-  so_toc_do: 'Số tốc độ',
-  trong_luong: 'Trọng lượng',
-  trong_luong_khung: 'Trọng lượng khung',
-  truc_giua: 'Trục giữa',
-  tuong_thich: 'Tương thích',
-  xuat_xu: 'Xuất xứ',
-};
-
 let localUidCounter = 1;
 function nextUid(prefix) {
   localUidCounter += 1;
   return `${prefix}-${localUidCounter}`;
 }
 
-function getFriendlySpecLabel(key) {
-  if (SPEC_DISPLAY_LABELS[key]) {
-    return SPEC_DISPLAY_LABELS[key];
-  }
-  const readable = String(key || '').replace(/_/g, ' ').trim();
-  if (!readable) return '';
-  return readable.charAt(0).toUpperCase() + readable.slice(1);
+function specStorageKey(row) {
+  const label = cleanLabel(row.label);
+  return row.originalKey && label === row.initialDisplayLabel ? row.originalKey : label;
 }
 
 function createEmptyVariant() {
@@ -89,6 +49,13 @@ function createEmptyVariant() {
     max_height: '',
     is_active: true,
   };
+}
+
+function priceError(value, label) {
+  if (!/^-?\d{1,13}([.,]\d{1,2})?$/.test(value)) {
+    return label + ' tối đa 13 chữ số phần nguyên và 2 chữ số thập phân. Không dùng dấu phân cách hàng nghìn.';
+  }
+  return Number(value.replace(',', '.')) > 0 ? '' : label + ' phải lớn hơn 0.';
 }
 
 function parseApiError(error, fallbackMessage) {
@@ -181,6 +148,8 @@ function ProductFormPage() {
     is_featured: false,
   });
   const [variants, setVariants] = useState([createEmptyVariant()]);
+  const [colors, setColors] = useState([]);
+  const [showSizeErrors, setShowSizeErrors] = useState(false);
   const [specs, setSpecs] = useState([]);
 
   // Ảnh đã lưu trên server (chế độ sửa) và ảnh chờ tải (chế độ thêm mới)
@@ -196,6 +165,8 @@ function ProductFormPage() {
 
   // Trạng thái lưu, lỗi, hộp thoại xác nhận và toast
   const [formError, setFormError] = useState('');
+  const [versionConflict, setVersionConflict] = useState(false);
+  const versionRef = useRef(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [toast, setToast] = useState({ message: '', type: 'success' });
@@ -237,19 +208,24 @@ function ProductFormPage() {
     let active = true;
     setLoadingPage(true);
     setLoadError('');
+    setFormError('');
+    setVersionConflict(false);
+    setShowSizeErrors(false);
 
-    const requests = [getAdminCategories(), getAdminBrands()];
+    const requests = [getAdminCategories(), getAdminBrands(), axiosClient.get('/admin/products/colors')];
     if (isEdit) {
       requests.push(getAdminProduct(id));
     }
 
     Promise.all(requests)
-      .then(([catList, brandList, product]) => {
+      .then(([catList, brandList, palette, product]) => {
         if (!active) return;
+        setColors(palette.data.data);
         setCategories(catList);
         setBrands(brandList);
 
         if (isEdit && product) {
+          versionRef.current = product.version;
           const loadedInfo = {
             name: product.name || '',
             slug: product.slug || '',
@@ -289,7 +265,7 @@ function ProductFormPage() {
           const loadedSpecs =
             product.specifications && typeof product.specifications === 'object'
               ? Object.entries(product.specifications).map(([key, value]) => {
-                  const friendly = getFriendlySpecLabel(key);
+                  const friendly = product.specification_labels?.[key] ?? key;
                   return {
                     uid: nextUid('spec'),
                     originalKey: key,
@@ -361,6 +337,8 @@ function ProductFormPage() {
     [categories, info.category_id]
   );
   const isAccessory = selectedCategory?.type === 'accessory';
+  const sizeRule = selectedCategory?.size_rule;
+  const sizeErrors = variants.map((row) => sizeFits(sizeRule, row.size) ? '' : sizeRule.message);
 
   const currentSnapshot = useMemo(
     () => serializeFormSnapshot(info, variants, specs, queuedImages.length),
@@ -708,14 +686,33 @@ function ProductFormPage() {
 
   // ---------- Xử lý Phân loại (variants) & Thông số kỹ thuật (specs) ----------
 
-  const handleUpdateVariant = (uid, field, value) => {
+  const handleUpdateVariant = (uid, field, value, customColor) => {
+    const index = variants.findIndex((row) => row.uid === uid);
+    setFieldErrors((prev) => ({
+      ...prev, variants: '', [`variants.${index}`]: '', [`variants.${index}.${field}`]: '',
+    }));
     setVariants((prev) =>
-      prev.map((item) => (item.uid === uid ? { ...item, [field]: value } : item))
+      prev.map((item) => (item.uid === uid
+        ? { ...item, [field]: value, customColor: customColor ?? item.customColor }
+        : item))
     );
+  };
+
+  const addQuickVariants = (rows) => {
+    const first = variants[0];
+    const empty = variants.length === 1 && !first.id && !first.size && !first.color &&
+      first.stock === '0' && !first.min_height && !first.max_height && first.is_active;
+    setVariants([...(empty ? [] : variants), ...rows.map((row) => ({ ...createEmptyVariant(), ...row }))]);
+    if (empty) setFieldErrors((prev) => Object.fromEntries(
+      Object.entries(prev).filter(([key]) => !key.startsWith('variants'))
+    ));
   };
 
   const handleRemoveVariant = (uid) => {
     if (variants.length <= 1) return;
+    setFieldErrors((prev) => Object.fromEntries(
+      Object.entries(prev).filter(([key]) => !key.startsWith('variants.'))
+    ));
     setVariants((prev) => prev.filter((item) => item.uid !== uid));
   };
 
@@ -733,12 +730,19 @@ function ProductFormPage() {
   };
 
   const handleUpdateSpec = (uid, field, value) => {
+    const index = specs.findIndex((row) => row.uid === uid);
+    setFieldErrors((prev) => ({
+      ...prev, specifications: '', [`specifications.${index}.${field}`]: '',
+    }));
     setSpecs((prev) =>
       prev.map((item) => (item.uid === uid ? { ...item, [field]: value } : item))
     );
   };
 
   const handleRemoveSpec = (uid) => {
+    setFieldErrors((prev) => Object.fromEntries(
+      Object.entries(prev).filter(([key]) => !key.startsWith('specifications'))
+    ));
     setSpecs((prev) => prev.filter((item) => item.uid !== uid));
   };
 
@@ -757,16 +761,14 @@ function ProductFormPage() {
       errors.brand_id = 'Vui lòng chọn hãng.';
     }
 
-    const priceNum = Number(info.price);
-    if (info.price === '' || Number.isNaN(priceNum) || priceNum < 0) {
-      errors.price = 'Vui lòng nhập giá gốc hợp lệ (không âm).';
-    }
+    const priceIssue = info.price ? priceError(info.price, 'Giá gốc') : 'Vui lòng nhập giá gốc.';
+    if (priceIssue) errors.price = priceIssue;
 
     if (info.sale_price !== '') {
-      const saleNum = Number(info.sale_price);
-      if (Number.isNaN(saleNum) || saleNum < 0) {
-        errors.sale_price = 'Giá giảm không được âm.';
-      } else if (!Number.isNaN(priceNum) && saleNum >= priceNum) {
+      const saleIssue = priceError(info.sale_price, 'Giá giảm');
+      if (saleIssue) {
+        errors.sale_price = saleIssue;
+      } else if (!priceIssue && Number(info.sale_price.replace(',', '.')) >= Number(info.price.replace(',', '.'))) {
         errors.sale_price = 'Giá giảm phải nhỏ hơn giá gốc.';
       }
     }
@@ -775,66 +777,68 @@ function ProductFormPage() {
       errors.variants = 'Sản phẩm phải có ít nhất 1 phân loại.';
     }
 
+    const seenIds = new Set();
     const seenPairs = new Set();
+    const firstBySize = new Map();
     variants.forEach((v, index) => {
-      const stockNum = Number(v.stock);
-      if (
-        v.stock === '' ||
-        !Number.isInteger(stockNum) ||
-        stockNum < 0
-      ) {
-        errors[`variants.${index}.stock`] = 'Tồn kho phải là số nguyên >= 0.';
+      if (sizeErrors[index]) errors[`variants.${index}.size`] = sizeErrors[index];
+      if (v.id != null) {
+        if (seenIds.has(String(v.id))) {
+          errors[`variants.${index}.id`] = 'Không được gửi trùng mã phân loại.';
+        }
+        seenIds.add(String(v.id));
+      }
+      if (!/^\d+$/.test(v.stock) || Number(v.stock) > 2147483647) {
+        errors[`variants.${index}.stock`] = 'Nhập số nguyên từ 0 đến 2.147.483.647.';
       }
 
+      if (!isAccessory && !cleanLabel(v.color)) {
+        errors[`variants.${index}.color`] = 'Vui lòng chọn hoặc nhập màu xe.';
+      }
       if (!isAccessory) {
-        const minH = v.min_height !== '' ? Number(v.min_height) : null;
-        const maxH = v.max_height !== '' ? Number(v.max_height) : null;
-        if (minH !== null && (Number.isNaN(minH) || minH < 0)) {
-          errors[`variants.${index}.min_height`] = 'Chiều cao không hợp lệ.';
+        const size = labelKey(v.size);
+        const issues = heightErrors(v, firstBySize.get(size));
+        for (const [field, message] of Object.entries(issues)) {
+          errors[`variants.${index}.${field}`] = message;
         }
-        if (maxH !== null && (Number.isNaN(maxH) || maxH < 0)) {
-          errors[`variants.${index}.max_height`] = 'Chiều cao không hợp lệ.';
-        }
-        if (minH !== null && maxH !== null && maxH < minH) {
-          errors[`variants.${index}.max_height`] = 'Phải >= Cao từ.';
-        }
+        if (!firstBySize.has(size)) firstBySize.set(size, v);
       }
 
-      const key = `${(v.size || '').trim()}\0${(v.color || '').trim()}`;
+      const key = pairKey(v);
       if (seenPairs.has(key)) {
         errors[`variants.${index}`] = 'Bị trùng cặp size và màu với dòng phía trên.';
       }
       seenPairs.add(key);
     });
 
-    return errors;
-  };
-
-  const buildSpecificationsPayload = () => {
-    const result = {};
-    specs.forEach((row) => {
-      const trimmedLabel = row.label.trim();
-      const trimmedValue = row.value.trim();
-      if (!trimmedLabel || !trimmedValue) return;
-
-      // Giữ nguyên khóa gốc trong database (ví dụ hang_san_xuat) nếu người dùng không đổi tên nhãn hiển thị.
-      const storageKey =
-        row.originalKey && trimmedLabel === row.initialDisplayLabel
-          ? row.originalKey
-          : trimmedLabel;
-      result[storageKey] = trimmedValue;
+    const seenSpecs = new Map();
+    specs.forEach((row, index) => {
+      const prefix = `specifications.${index}`;
+      const name = labelKey(row.label.replaceAll('_', ' '));
+      const key = labelKey(specStorageKey(row).replaceAll('_', ' '));
+      const duplicate = seenSpecs.get(name) || seenSpecs.get(key);
+      if (!name || /^-?\d+$/.test(name)) {
+        errors[`${prefix}.label`] = 'Vui lòng nhập tên thông số, không chỉ nhập số.';
+      } else if (duplicate) {
+        errors[`${prefix}.label`] = `Tên thông số trùng với dòng ${duplicate}.`;
+      } else {
+        seenSpecs.set(name, index + 1);
+        seenSpecs.set(key, index + 1);
+      }
+      if (!row.value.trim()) errors[`${prefix}.value`] = 'Vui lòng nhập giá trị thông số.';
     });
 
-    return Object.keys(result).length > 0 ? result : null;
+    return errors;
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSaving || imageActionBusy) return;
+    if (isSaving || imageActionBusy || versionConflict) return;
 
     setFormError('');
     setFieldErrors({});
 
+    setShowSizeErrors(true);
     const clientErrors = validateBeforeSubmit();
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
@@ -848,16 +852,18 @@ function ProductFormPage() {
       name: info.name.trim(),
       slug: info.slug.trim() || null,
       description: info.description.trim() || null,
-      price: Number(info.price),
-      sale_price: info.sale_price !== '' ? Number(info.sale_price) : null,
+      price: info.price.replace(',', '.'),
+      sale_price: info.sale_price !== '' ? info.sale_price.replace(',', '.') : null,
       terrain: isAccessory ? null : info.terrain.trim() || null,
-      specifications: buildSpecificationsPayload(),
+      specifications: specs.length ? specs.map((row) => ({
+        label: specStorageKey(row), value: row.value.trim(),
+      })) : null,
       is_active: Boolean(info.is_active),
       is_featured: Boolean(info.is_featured),
       variants: variants.map((v) => ({
         ...(v.id ? { id: v.id } : {}),
-        size: (v.size || '').trim(),
-        color: (v.color || '').trim(),
+        size: cleanLabel(v.size),
+        color: cleanLabel(v.color),
         stock: Number(v.stock),
         min_height:
           !isAccessory && v.min_height !== '' ? Number(v.min_height) : null,
@@ -870,7 +876,7 @@ function ProductFormPage() {
     setIsSaving(true);
     try {
       if (isEdit) {
-        const result = await updateAdminProduct(id, payload);
+        const result = await updateAdminProduct(id, { ...payload, version: versionRef.current });
         skipLeaveGuardRef.current = true;
         navigate('/admin/products', {
           state: {
@@ -927,6 +933,7 @@ function ProductFormPage() {
       });
     } catch (error) {
       const parsed = parseApiError(error, 'Không thể lưu sản phẩm.');
+      setVersionConflict(error.response?.status === 409 || Boolean(parsed.fieldErrors.version));
       setFieldErrors(parsed.fieldErrors);
       setFormError(parsed.message);
     } finally {
@@ -994,7 +1001,7 @@ function ProductFormPage() {
             type="submit"
             form="admin-product-form"
             className="admin-btn admin-btn--primary"
-            disabled={isSaving || imageActionBusy}
+            disabled={isSaving || imageActionBusy || versionConflict}
           >
             {isSaving
               ? uploadProgress
@@ -1008,6 +1015,16 @@ function ProductFormPage() {
       {formError && (
         <div className="product-form-alert product-form-alert--error" role="alert">
           {formError}
+          {versionConflict && (
+            <button
+              type="button"
+              className="admin-btn admin-btn--secondary"
+              disabled={imageActionBusy}
+              onClick={() => setPendingNavPath(location.pathname)}
+            >
+              Tải lại sản phẩm
+            </button>
+          )}
         </div>
       )}
 
@@ -1095,7 +1112,10 @@ function ProductFormPage() {
                   }`}
                   value={info.category_id}
                   onChange={(event) => {
-                    setFieldErrors((prev) => ({ ...prev, category_id: '' }));
+                    setShowSizeErrors(true);
+                    setFieldErrors((prev) => Object.fromEntries(
+                      Object.entries(prev).filter(([key]) => key !== 'category_id' && !key.startsWith('variants'))
+                    ));
                     setInfo((prev) => ({
                       ...prev,
                       category_id: event.target.value,
@@ -1156,9 +1176,8 @@ function ProductFormPage() {
                 </label>
                 <input
                   id="prod-price"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="decimal"
                   className={`admin-field__input ${
                     fieldErrors.price ? 'admin-field__input--error' : ''
                   }`}
@@ -1181,9 +1200,8 @@ function ProductFormPage() {
                 </label>
                 <input
                   id="prod-sale-price"
-                  type="number"
-                  min="0"
-                  step="1000"
+                  type="text"
+                  inputMode="decimal"
                   className={`admin-field__input ${
                     fieldErrors.sale_price ? 'admin-field__input--error' : ''
                   }`}
@@ -1436,7 +1454,7 @@ function ProductFormPage() {
               <h2 className="product-card__title">Phân loại (size, màu)</h2>
               <p className="product-card__subtitle">
                 {isAccessory
-                  ? 'Phụ kiện không bắt buộc size và màu (có thể để trống, chỉ cần nhập tồn kho).'
+                  ? 'Nhập size theo hướng dẫn của danh mục. Màu phụ kiện có thể để trống.'
                   : 'Nhập từng cặp size, màu và tồn kho. Các phân loại đang ẩn vẫn được giữ nguyên khi lưu.'}
               </p>
             </div>
@@ -1452,6 +1470,10 @@ function ProductFormPage() {
             </button>
           </div>
 
+          {sizeRule && (
+            <QuickVariants key={info.category_id} rule={sizeRule} colors={colors} variants={variants}
+              isAccessory={isAccessory} disabled={isSaving} onAdd={addQuickVariants} />
+          )}
           {fieldErrors.variants && (
             <p className="admin-field__error" style={{ marginBottom: 12 }}>
               {fieldErrors.variants}
@@ -1473,51 +1495,77 @@ function ProductFormPage() {
               </thead>
               <tbody>
                 {variants.map((variant, index) => {
-                  const rowError = fieldErrors[`variants.${index}`];
+                  const custom = variant.customColor || (variant.color && !colors.includes(variant.color));
+                  const colorError = fieldErrors[`variants.${index}.color`];
+                  const rowError = fieldErrors[`variants.${index}.id`] || fieldErrors[`variants.${index}`];
+                  const sizeError = fieldErrors[`variants.${index}.size`] ||
+                    ((showSizeErrors || variant.size || variant.id) && sizeErrors[index]);
+                  const sizeProps = {
+                    'aria-label': `Size phân loại ${index + 1}`,
+                    'aria-invalid': Boolean(sizeError),
+                    value: variant.size,
+                    disabled: isSaving || sizeRule?.locked,
+                    onChange: (event) => handleUpdateVariant(variant.uid, 'size', event.target.value),
+                  };
                   return (
                     <tr
                       key={variant.uid}
                       className={variant.is_active ? '' : 'variant-row--hidden'}
                     >
-                      <td>
-                        <input
-                          type="text"
-                          className="admin-field__input product-cell-input"
-                          value={variant.size}
-                          onChange={(event) =>
-                            handleUpdateVariant(
-                              variant.uid,
-                              'size',
-                              event.target.value
-                            )
-                          }
-                          placeholder={isAccessory ? 'Không bắt buộc' : 'S, M, 17...'}
-                          disabled={isSaving}
-                        />
+                      <td className="product-size-cell">
+                        {sizeRule?.options ? (
+                          <select {...sizeProps} className="admin-field__select product-cell-input">
+                            <option value="">Chọn size</option>
+                            {variant.size && !sizeRule.options.includes(variant.size) && (
+                              <option value={variant.size} disabled>{variant.size} (size cũ)</option>
+                            )}
+                            {sizeRule.options.map((size) => <option key={size} value={size}>{size}</option>)}
+                          </select>
+                        ) : (
+                          <input
+                            {...sizeProps}
+                            className="admin-field__input product-cell-input"
+                            type="text"
+                            inputMode={sizeRule?.numeric ? 'numeric' : 'text'}
+                            maxLength={50}
+                          />
+                        )}
+                        <p className="admin-field__hint">{sizeRule?.hint}</p>
+                        {sizeRule?.locked && variant.size && (
+                          <button type="button" className="admin-btn admin-btn--secondary" disabled={isSaving}
+                            onClick={() => handleUpdateVariant(variant.uid, 'size', '')}>
+                            Xóa size cũ
+                          </button>
+                        )}
+                        {sizeError && <p className="admin-field__error">{sizeError}</p>}
                         {rowError && (
                           <p className="admin-field__error">{rowError}</p>
                         )}
                       </td>
-                      <td>
-                        <input
-                          type="text"
-                          className="admin-field__input product-cell-input"
-                          value={variant.color}
-                          onChange={(event) =>
-                            handleUpdateVariant(
-                              variant.uid,
-                              'color',
-                              event.target.value
-                            )
-                          }
-                          placeholder={isAccessory ? 'Không bắt buộc' : 'Đen, Trắng...'}
-                          disabled={isSaving}
-                        />
+                      <td className="product-color-cell">
+                        <select className="admin-field__select product-cell-input" disabled={isSaving}
+                          aria-label={`Màu phân loại ${index + 1}`} aria-invalid={Boolean(colorError)}
+                          value={custom ? 'other' : variant.color ? 'color:' + variant.color : ''}
+                          onChange={({ target }) => handleUpdateVariant(variant.uid, 'color',
+                            target.value.slice(6), target.value === 'other')}>
+                          <option value="">{isAccessory ? 'Không bắt buộc' : 'Chọn màu'}</option>
+                          {colors.map((color) => <option key={color} value={'color:' + color}>{color}</option>)}
+                          <option value="other">Màu khác</option>
+                        </select>
+                        {custom && (
+                          <input className="admin-field__input product-cell-input" maxLength={50}
+                            aria-label={`Màu khác phân loại ${index + 1}`} placeholder="Nhập màu khác"
+                            value={variant.color} disabled={isSaving}
+                            onChange={(e) => handleUpdateVariant(variant.uid, 'color', e.target.value, true)} />
+                        )}
+                        {colorError && <p className="admin-field__error">{colorError}</p>}
                       </td>
                       <td>
                         <input
                           type="number"
                           min="0"
+                          max="2147483647"
+                          aria-label={`Tồn kho phân loại ${index + 1}`}
                           step="1"
                           className={`admin-field__input product-cell-input product-cell-input--num ${
                             fieldErrors[`variants.${index}.stock`]
@@ -1544,8 +1592,10 @@ function ProductFormPage() {
                         <td>
                           <input
                             type="number"
-                            min="0"
-                            max="300"
+                            min="100"
+                            max="230"
+                            aria-label={`Cao từ phân loại ${index + 1}`}
+                            aria-invalid={Boolean(fieldErrors[`variants.${index}.min_height`])}
                             className="admin-field__input product-cell-input product-cell-input--num"
                             value={variant.min_height}
                             onChange={(event) =>
@@ -1558,14 +1608,18 @@ function ProductFormPage() {
                             placeholder="155"
                             disabled={isSaving}
                           />
+                          {fieldErrors[`variants.${index}.min_height`] && (
+                            <p className="admin-field__error">{fieldErrors[`variants.${index}.min_height`]}</p>
+                          )}
                         </td>
                       )}
                       {!isAccessory && (
                         <td>
                           <input
                             type="number"
-                            min="0"
-                            max="300"
+                            min="100"
+                            max="230"
+                            aria-label={`Cao đến phân loại ${index + 1}`}
                             className={`admin-field__input product-cell-input product-cell-input--num ${
                               fieldErrors[`variants.${index}.max_height`]
                                 ? 'admin-field__input--error'
@@ -1652,6 +1706,7 @@ function ProductFormPage() {
             </button>
           </div>
 
+          {fieldErrors.specifications && <p className="admin-field__error">{fieldErrors.specifications}</p>}
           {specs.length === 0 ? (
             <p className="product-card__subtitle">
               Chưa có thông số kỹ thuật. Bấm "+ Thêm thông số" để thêm (ví dụ: Khung, Phuộc, Phanh...).
@@ -1675,6 +1730,8 @@ function ProductFormPage() {
                         <input
                           type="text"
                           className="admin-field__input product-cell-input"
+                          aria-label={`Tên thông số dòng ${index + 1}`}
+                          aria-invalid={Boolean(fieldErrors[`specifications.${index}.label`])}
                           value={row.label}
                           onChange={(event) =>
                             handleUpdateSpec(row.uid, 'label', event.target.value)
@@ -1682,11 +1739,16 @@ function ProductFormPage() {
                           placeholder="Ví dụ: Chất liệu khung"
                           disabled={isSaving}
                         />
+                        {fieldErrors[`specifications.${index}.label`] && (
+                          <p className="admin-field__error">{fieldErrors[`specifications.${index}.label`]}</p>
+                        )}
                       </td>
                       <td>
                         <input
                           type="text"
                           className="admin-field__input product-cell-input"
+                          aria-label={`Giá trị thông số dòng ${index + 1}`}
+                          aria-invalid={Boolean(fieldErrors[`specifications.${index}.value`])}
                           value={row.value}
                           onChange={(event) =>
                             handleUpdateSpec(row.uid, 'value', event.target.value)
@@ -1694,6 +1756,9 @@ function ProductFormPage() {
                           placeholder="Ví dụ: Hợp kim nhôm 6061"
                           disabled={isSaving}
                         />
+                        {fieldErrors[`specifications.${index}.value`] && (
+                          <p className="admin-field__error">{fieldErrors[`specifications.${index}.value`]}</p>
+                        )}
                       </td>
                       <td className="admin-data-table__actions">
                         <AdminIconButton
@@ -1741,7 +1806,11 @@ function ProductFormPage() {
           const target = pendingNavPath;
           setPendingNavPath(null);
           skipLeaveGuardRef.current = true;
-          navigate(target);
+          if (target === location.pathname) {
+            window.location.reload();
+          } else {
+            navigate(target);
+          }
         }}
       />
 

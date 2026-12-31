@@ -5,6 +5,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,20 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
+    // PostgreSQL lưu giá bằng decimal(15, 2), tồn kho bằng integer có dấu.
+    private const PRICE_RULES = ['bail', 'numeric', 'regex:/^-?\d{1,13}(?:\.\d{1,2})?$/D', 'min:0.01'];
+    private const STOCK_RULES = ['bail', 'required', 'numeric', 'integer', 'min:0', 'max:2147483647'];
+
+    public function colors(): JsonResponse
+    {
+        $colors = ProductVariant::whereHas('product')->orderBy('id')->pluck('color')
+            ->map(fn ($color) => Str::squish($color))
+            ->reject(fn ($color) => $color === '')
+            ->unique(fn ($color) => mb_strtolower($color))->values();
+
+        return response()->json(['data' => $colors]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
@@ -57,6 +72,7 @@ class ProductController extends Controller
             ->with([
                 'category:id,name,slug,type',
                 'brand:id,name,slug,logo',
+                'variants',
             ]);
 
         CatalogSearch::apply($query, $request);
@@ -74,6 +90,11 @@ class ProductController extends Controller
         }
 
         $paginator = $query->orderByDesc('products.id')->paginate($perPage);
+        foreach ($paginator->items() as $product) {
+            // Nút bật/tắt nhanh cũng cần phiên bản, nhưng bảng không cần từng dòng phân loại.
+            $product->setAttribute('version', $this->productVersion($product));
+            $product->unsetRelation('variants');
+        }
 
         return response()->json([
             'data' => $paginator->items(),
@@ -98,6 +119,7 @@ class ProductController extends Controller
         ]);
 
         $this->attachSummaryAttributes($product);
+        $product->setAttribute('specification_labels', ProductSpecifications::labels($product->specifications ?? []));
 
         return response()->json([
             'data' => $product,
@@ -106,14 +128,15 @@ class ProductController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->preservePricePrecision($request);
         $validated = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'brand_id' => ['required', 'integer', 'exists:brands,id'],
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'price' => ['required', ...self::PRICE_RULES],
+            'sale_price' => ['nullable', ...self::PRICE_RULES],
             'specifications' => ['nullable', 'array'],
             'terrain' => ['nullable', 'string', 'max:100'],
             'is_featured' => ['sometimes', 'boolean'],
@@ -121,21 +144,23 @@ class ProductController extends Controller
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.size' => ['nullable', 'string', 'max:50'],
             'variants.*.color' => ['nullable', 'string', 'max:50'],
-            'variants.*.stock' => ['required', 'integer', 'min:0'],
-            'variants.*.min_height' => ['nullable', 'integer', 'min:0', 'max:300'],
-            'variants.*.max_height' => ['nullable', 'integer', 'min:0', 'max:300'],
+            'variants.*.stock' => self::STOCK_RULES,
+            'variants.*.min_height' => ['nullable', 'integer'],
+            'variants.*.max_height' => ['nullable', 'integer'],
             'variants.*.is_active' => ['sometimes', 'boolean'],
         ], $this->validationMessages());
 
         $this->validatePriceAndSalePrice((float) $validated['price'], $validated['sale_price'] ?? null);
+        $validated['specifications'] = ProductSpecifications::normalize($validated['specifications'] ?? null);
 
         $slug = $this->resolveSlug($validated['name'], $validated['slug'] ?? null);
         $this->ensureValidUniqueSlug($slug);
 
-        $normalizedVariants = $this->normalizeAndValidateVariants($validated['variants']);
+        $normalizedVariants = $this->normalizeVariants($validated['variants']);
 
         // Thêm sản phẩm và danh sách biến thể trong cùng 1 transaction để tránh tạo sản phẩm dở dang khi lỗi.
         $product = DB::transaction(function () use ($validated, $slug, $normalizedVariants) {
+            $this->validateVariantRules((int) $validated['category_id'], $normalizedVariants);
             $product = Product::create([
                 'category_id' => (int) $validated['category_id'],
                 'brand_id' => (int) $validated['brand_id'],
@@ -159,7 +184,7 @@ class ProductController extends Controller
             return $product;
         });
 
-        $product->load([
+        $product->refresh()->load([
             'category:id,name,slug,type',
             'brand:id,name,slug,logo',
             'variants',
@@ -175,28 +200,46 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product): JsonResponse
     {
+        $this->preservePricePrecision($request);
         $validated = $request->validate([
+            'version' => ['required', 'string', 'size:64'],
             'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
             'brand_id' => ['sometimes', 'required', 'integer', 'exists:brands,id'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'price' => ['sometimes', 'required', ...self::PRICE_RULES],
+            'sale_price' => ['nullable', ...self::PRICE_RULES],
             'specifications' => ['nullable', 'array'],
             'terrain' => ['nullable', 'string', 'max:100'],
             'is_featured' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'variants' => ['sometimes', 'required', 'array', 'min:1'],
-            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.id' => ['nullable', 'integer', 'min:1', 'distinct'],
             'variants.*.size' => ['nullable', 'string', 'max:50'],
             'variants.*.color' => ['nullable', 'string', 'max:50'],
-            'variants.*.stock' => ['required', 'integer', 'min:0'],
-            'variants.*.min_height' => ['nullable', 'integer', 'min:0', 'max:300'],
-            'variants.*.max_height' => ['nullable', 'integer', 'min:0', 'max:300'],
+            'variants.*.stock' => self::STOCK_RULES,
+            'variants.*.min_height' => ['nullable', 'integer'],
+            'variants.*.max_height' => ['nullable', 'integer'],
             'variants.*.is_active' => ['sometimes', 'boolean'],
         ], $this->validationMessages());
 
+        return DB::transaction(function () use ($product, $validated) {
+            // Đọc lại sau khi khóa: khách có thể vừa mua hàng mà updated_at của sản phẩm không đổi.
+            $locked = Product::lockForUpdate()->findOrFail($product->id);
+            $locked->setRelation('variants', $locked->variants()->lockForUpdate()->get());
+            if ($validated['version'] !== $this->productVersion($locked)) {
+                return response()->json([
+                    'message' => 'Thông tin sản phẩm hoặc tồn kho đã thay đổi. Vui lòng tải lại trước khi lưu.',
+                ], 409);
+            }
+
+            return $this->saveLockedProduct($locked, $validated);
+        });
+    }
+
+    private function saveLockedProduct(Product $product, array $validated): JsonResponse
+    {
         $effectivePrice = array_key_exists('price', $validated)
             ? (float) $validated['price']
             : (float) $product->price;
@@ -206,6 +249,9 @@ class ProductController extends Controller
             : $product->sale_price;
 
         $this->validatePriceAndSalePrice($effectivePrice, $effectiveSalePrice);
+        if (array_key_exists('specifications', $validated)) {
+            $validated['specifications'] = ProductSpecifications::normalize($validated['specifications']);
+        }
 
         $newName = array_key_exists('name', $validated)
             ? trim($validated['name'])
@@ -223,55 +269,38 @@ class ProductController extends Controller
         $this->ensureValidUniqueSlug($slug, $product->id);
 
         $normalizedVariants = array_key_exists('variants', $validated)
-            ? $this->normalizeAndValidateVariants($validated['variants'])
+            ? $this->normalizeVariants($validated['variants'])
             : null;
+
+        $categoryId = (int) ($validated['category_id'] ?? $product->category_id);
+        // Kiểm tra cả khi yêu cầu chỉ sửa thông tin chung, không gửi danh sách phân loại.
+        $this->validateVariantRules($categoryId, $normalizedVariants ?? $product->variants->toArray());
 
         $syncSummary = [
             'hidden_variant_ids' => [],
             'reactivated_variant_ids' => [],
         ];
 
-        // Cập nhật sản phẩm và đồng bộ biến thể trong cùng 1 transaction.
-        DB::transaction(function () use ($product, $validated, $newName, $slug, $normalizedVariants, &$syncSummary) {
-            if (array_key_exists('category_id', $validated)) {
-                $product->category_id = (int) $validated['category_id'];
-            }
-            if (array_key_exists('brand_id', $validated)) {
-                $product->brand_id = (int) $validated['brand_id'];
-            }
-            $product->name = $newName;
-            $product->slug = $slug;
+        // Chỉ lấy các trường sản phẩm, không ghi version hoặc variants vào bảng products.
+        $product->fill(array_intersect_key($validated, array_flip($product->getFillable())));
+        $product->name = $newName;
+        $product->slug = $slug;
+        $product->save();
 
-            if (array_key_exists('description', $validated)) {
-                $product->description = $validated['description'];
+        if ($normalizedVariants !== null) {
+            $syncSummary = $this->syncProductVariants($product, $normalizedVariants);
+            // Dòng gắn với đơn hoặc giỏ vẫn còn trong DB dù đã bị bỏ khỏi form.
+            if ($syncSummary['hidden_variant_ids']) {
+                $hidden = $product->variants->whereIn('id', $syncSummary['hidden_variant_ids']);
+                try {
+                    $this->validateVariantRules($categoryId, array_merge($normalizedVariants, $hidden->toArray()));
+                } catch (ValidationException) {
+                    throw ValidationException::withMessages([
+                        'variants' => ['Phân loại đã có trong đơn hoặc giỏ chỉ có thể ẩn. Hãy giữ dòng đó và kiểm tra lại size, màu, chiều cao.'],
+                    ]);
+                }
             }
-            if (array_key_exists('price', $validated)) {
-                $product->price = $validated['price'];
-            }
-            if (array_key_exists('sale_price', $validated)) {
-                $product->sale_price = $validated['sale_price'];
-            }
-            if (array_key_exists('specifications', $validated)) {
-                $product->specifications = $validated['specifications'];
-            }
-            if (array_key_exists('terrain', $validated)) {
-                $product->terrain = isset($validated['terrain']) && trim((string) $validated['terrain']) !== ''
-                    ? trim((string) $validated['terrain'])
-                    : null;
-            }
-            if (array_key_exists('is_featured', $validated)) {
-                $product->is_featured = (bool) $validated['is_featured'];
-            }
-            if (array_key_exists('is_active', $validated)) {
-                $product->is_active = (bool) $validated['is_active'];
-            }
-
-            $product->save();
-
-            if ($normalizedVariants !== null) {
-                $syncSummary = $this->syncProductVariants($product, $normalizedVariants);
-            }
-        });
+        }
 
         $product->refresh()->load([
             'category:id,name,slug,type',
@@ -305,12 +334,14 @@ class ProductController extends Controller
 
     private function syncProductVariants(Product $product, array $incomingVariants): array
     {
-        $existingVariants = $product->variants()->get()->keyBy('id');
+        $existingVariants = $product->variants->keyBy('id');
         $existingByKey = [];
         foreach ($existingVariants as $existing) {
             $existingByKey[$this->variantPairKey($existing->size, $existing->color)] = $existing;
         }
 
+        // Ưu tiên ID được gửi rõ ràng. Dòng mới không được lấy ID của dòng đang đổi size hoặc màu.
+        $explicitIds = array_column($incomingVariants, 'id');
         $matchedExistingIds = [];
         $resolvedIncoming = [];
         $reactivatedVariantIds = [];
@@ -330,7 +361,7 @@ class ProductController extends Controller
                 // Nếu admin thêm lại size + màu trùng với biến thể cũ (ví dụ biến thể đã ẩn trước đó),
                 // bật lại và cập nhật biến thể cũ thay vì tạo dòng mới gây trùng khóa UNIQUE.
                 $pairKey = $this->variantPairKey($item['size'], $item['color']);
-                if (isset($existingByKey[$pairKey]) && !in_array($existingByKey[$pairKey]->id, $matchedExistingIds, true)) {
+                if (isset($existingByKey[$pairKey]) && !in_array($existingByKey[$pairKey]->id, $explicitIds, true)) {
                     $targetExisting = $existingByKey[$pairKey];
                     if (!$targetExisting->is_active) {
                         $reactivatedVariantIds[] = $targetExisting->id;
@@ -431,15 +462,63 @@ class ProductController extends Controller
         ];
     }
 
-    private function normalizeAndValidateVariants(array $variants): array
+    private function validateVariantRules(int $categoryId, array $variants): void
     {
-        $normalized = [];
-        $seenKeys = [];
+        $category = Category::findOrFail($categoryId);
+        $rule = VariantSize::rule($category);
+        $errors = [];
+        $seen = [];
+        $heights = [];
+        foreach ($variants as $index => $row) {
+            $prefix = "variants.$index";
+            $key = $this->variantPairKey($row['size'], $row['color']);
+            if (isset($seen[$key])) {
+                $errors[$prefix] = ['Không được nhập trùng cặp size và màu trong cùng một sản phẩm.'];
+            }
+            $seen[$key] = true;
+            if (!VariantSize::accepts($rule, $row['size'])) {
+                $errors["$prefix.size"] = [$rule['message']];
+            }
+            if ($category->type === Category::TYPE_ACCESSORY) {
+                foreach (['min_height', 'max_height'] as $field) {
+                    if ($row[$field] !== null) {
+                        $errors["$prefix.$field"] = ['Phụ kiện không có chiều cao.'];
+                    }
+                }
+                continue;
+            }
+            if (Str::squish($row['color']) === '') {
+                $errors["$prefix.color"] = ['Vui lòng chọn hoặc nhập màu xe.'];
+            }
+            $size = mb_strtolower(Str::squish($row['size']));
+            foreach (['min_height', 'max_height'] as $field) {
+                if ($row[$field] === null || $row[$field] < 100 || $row[$field] > 230) {
+                    $errors["$prefix.$field"] = ['Nhập chiều cao từ 100 đến 230 cm.'];
+                } elseif (isset($heights[$size][$field]) && $heights[$size][$field] !== $row[$field]) {
+                    $errors["$prefix.$field"] = ['Các màu cùng size phải có cùng khoảng chiều cao.'];
+                } else {
+                    $heights[$size][$field] = $row[$field];
+                }
+            }
+            if ($row['min_height'] !== null && $row['max_height'] !== null && $row['min_height'] >= $row['max_height']) {
+                $errors["$prefix.max_height"] = ['Chiều cao đến phải lớn hơn chiều cao từ.'];
+            }
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
 
-        foreach ($variants as $index => $variant) {
+    private function normalizeVariants(array $variants): array
+    {
+        // Laravel có thể trả các dòng có ID trước. Giữ đúng thứ tự trên form để báo lỗi đúng dòng.
+        ksort($variants);
+        $normalized = [];
+
+        foreach ($variants as $variant) {
             // Phụ kiện không có size hoặc màu phải lưu chuỗi rỗng "", không lưu null.
-            $size = trim((string) ($variant['size'] ?? ''));
-            $color = trim((string) ($variant['color'] ?? ''));
+            $size = Str::squish($variant['size'] ?? '');
+            $color = Str::squish($variant['color'] ?? '');
 
             $minHeight = isset($variant['min_height']) && $variant['min_height'] !== ''
                 ? (int) $variant['min_height']
@@ -447,20 +526,6 @@ class ProductController extends Controller
             $maxHeight = isset($variant['max_height']) && $variant['max_height'] !== ''
                 ? (int) $variant['max_height']
                 : null;
-
-            if ($minHeight !== null && $maxHeight !== null && $maxHeight < $minHeight) {
-                throw ValidationException::withMessages([
-                    "variants.{$index}.max_height" => ['Chiều cao tối đa phải lớn hơn hoặc bằng chiều cao tối thiểu.'],
-                ]);
-            }
-
-            $pairKey = $this->variantPairKey($size, $color);
-            if (isset($seenKeys[$pairKey])) {
-                throw ValidationException::withMessages([
-                    "variants.{$index}" => ['Không được nhập trùng cặp size và màu trong cùng một sản phẩm.'],
-                ]);
-            }
-            $seenKeys[$pairKey] = true;
 
             $hasExplicitIsActive = array_key_exists('is_active', $variant);
 
@@ -477,6 +542,17 @@ class ProductController extends Controller
         }
 
         return $normalized;
+    }
+
+    private function preservePricePrecision(Request $request): void
+    {
+        // Ép float sang chuỗi mặc định có thể làm tròn 9999999999999.99 thành 10000000000000.
+        foreach (['price', 'sale_price'] as $field) {
+            $value = $request->input($field);
+            if (is_float($value) && is_finite($value)) {
+                $request->merge([$field => json_encode($value)]);
+            }
+        }
     }
 
     private function validatePriceAndSalePrice(float $price, mixed $salePrice): void
@@ -516,8 +592,18 @@ class ProductController extends Controller
         }
     }
 
+    private function productVersion(Product $product): string
+    {
+        // Quan hệ variants đã sắp theo ID. Không tính ảnh vì ảnh được lưu qua API riêng.
+        return hash('sha256', json_encode([
+            $product->only(['id', ...$product->getFillable()]),
+            $product->variants->map(fn (ProductVariant $v) => $v->only(['id', ...$v->getFillable()])),
+        ], JSON_THROW_ON_ERROR));
+    }
+
     private function attachSummaryAttributes(Product $product): void
     {
+        $product->setAttribute('version', $this->productVersion($product));
         $firstImage = $product->images->first();
         $activeVariants = $product->variants->where('is_active', true);
 
@@ -528,27 +614,42 @@ class ProductController extends Controller
 
     private function variantPairKey(string $size, string $color): string
     {
-        return $size . "\0" . $color;
+        return mb_strtolower(Str::squish($size) . "\0" . Str::squish($color));
     }
 
     private function validationMessages(): array
     {
         return [
+            'version.*' => 'Thiếu hoặc sai phiên bản sản phẩm. Vui lòng tải lại trang.',
+            'variants.*.id.distinct' => 'Không được gửi trùng mã phân loại.',
+            'variants.*.id.integer' => 'Mã phân loại phải là số nguyên.',
+            'variants.*.id.min' => 'Mã phân loại phải lớn hơn 0.',
             'category_id.required' => 'Vui lòng chọn danh mục.',
             'category_id.exists' => 'Danh mục đã chọn không tồn tại.',
             'brand_id.required' => 'Vui lòng chọn thương hiệu.',
             'brand_id.exists' => 'Thương hiệu đã chọn không tồn tại.',
             'name.required' => 'Vui lòng nhập tên sản phẩm.',
             'price.required' => 'Vui lòng nhập giá gốc.',
+            'specifications.array' => 'Thông số kỹ thuật phải gồm các dòng tên và giá trị.',
             'price.numeric' => 'Giá gốc phải là số.',
-            'price.min' => 'Giá gốc không được âm.',
+            'price.regex' => 'Giá gốc tối đa 13 chữ số phần nguyên và 2 chữ số thập phân.',
+            'price.min' => 'Giá gốc phải lớn hơn 0.',
             'sale_price.numeric' => 'Giá giảm phải là số.',
-            'sale_price.min' => 'Giá giảm không được âm.',
+            'sale_price.regex' => 'Giá giảm tối đa 13 chữ số phần nguyên và 2 chữ số thập phân.',
+            'sale_price.min' => 'Giá giảm phải lớn hơn 0 hoặc để trống.',
             'variants.required' => 'Sản phẩm phải có ít nhất 1 biến thể (phụ kiện không size thì để size và màu trống).',
             'variants.min' => 'Sản phẩm phải có ít nhất 1 biến thể.',
+            'variants.*.size.string' => 'Size phải là chuỗi ký tự.',
+            'variants.*.size.max' => 'Size không được vượt quá 50 ký tự.',
+            'variants.*.color.string' => 'Màu phải là chuỗi ký tự.',
+            'variants.*.color.max' => 'Màu không được vượt quá 50 ký tự.',
+            'variants.*.min_height.integer' => 'Chiều cao từ phải là số nguyên từ 100 đến 230 cm.',
+            'variants.*.max_height.integer' => 'Chiều cao đến phải là số nguyên từ 100 đến 230 cm.',
             'variants.*.stock.required' => 'Vui lòng nhập số lượng tồn kho.',
+            'variants.*.stock.numeric' => 'Tồn kho phải là số nguyên.',
             'variants.*.stock.integer' => 'Tồn kho phải là số nguyên.',
             'variants.*.stock.min' => 'Tồn kho không được âm.',
+            'variants.*.stock.max' => 'Tồn kho mỗi phân loại tối đa 2.147.483.647.',
         ];
     }
 }

@@ -426,6 +426,78 @@
   font-size: 14px;
 }
 
+.product-size-cell {
+  min-width: 165px;
+  width: 23%;
+}
+
+.product-color-cell {
+  min-width: 166px;
+}
+
+.product-color-cell input {
+  margin-top: 6px;
+}
+
+.product-subtable [aria-invalid="true"] {
+  border-color: var(--admin-danger-text);
+}
+
+.quick-variants {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #f6f8fa;
+  font-size: 14px;
+}
+
+.quick-variants summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.quick-variants fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.quick-variants > fieldset {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.quick-choices,
+.quick-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.quick-choices legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.quick-choices label {
+  overflow-wrap: anywhere;
+}
+
+.quick-range label {
+  width: 125px;
+}
+
+.quick-variants input:not([type="checkbox"]) {
+  margin-top: 4px;
+}
+
+.quick-variants button {
+  justify-self: start;
+}
+
 .product-cell-input--num {
   min-width: 84px;
 }
