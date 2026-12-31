@@ -40,7 +40,7 @@ class PolicyRagService
         } catch (RuntimeException $e) {
             throw $e;
         } catch (\Throwable $e) {
-            report($e);
+            // Do not report the raw exception because the request URL contains the Gemini API key.
             throw new RuntimeException('Không thể kết nối dịch vụ trả lời lúc này.');
         }
     }
@@ -60,8 +60,7 @@ class PolicyRagService
             return $values;
         } catch (RuntimeException $e) {
             throw $e;
-        } catch (\Throwable $e) {
-            report($e);
+        } catch (\Throwable) {
             throw new RuntimeException('Không thể kết nối dịch vụ embedding lúc này.');
         }
     }
