@@ -416,6 +416,55 @@
   color: var(--shop-text-secondary);
 }
 
+.detail-skeleton-breadcrumb {
+  inline-size: 220px;
+  block-size: 16px;
+  border-radius: 6px;
+  background-color: var(--shop-bg-card);
+  margin-block-end: 1.5rem;
+}
+
+.detail-skeleton-box {
+  background-color: var(--shop-bg-card);
+  border-color: transparent;
+}
+
+.detail-skeleton-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.detail-skeleton-line {
+  border-radius: 8px;
+  background-color: var(--shop-bg-card);
+}
+
+.detail-skeleton-line--sm {
+  inline-size: 38%;
+  block-size: 16px;
+}
+
+.detail-skeleton-line--xl {
+  inline-size: 85%;
+  block-size: 38px;
+}
+
+.detail-skeleton-line--md {
+  inline-size: 45%;
+  block-size: 28px;
+}
+
+.detail-skeleton-line--block {
+  inline-size: 100%;
+  block-size: 120px;
+}
+
+.detail-skeleton-line--btn {
+  inline-size: 100%;
+  block-size: 46px;
+}
+
 @media (max-width: 960px) {
   .detail-hero-grid,
   .detail-info-grid {

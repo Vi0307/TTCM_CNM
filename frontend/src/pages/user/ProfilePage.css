@@ -1,5 +1,6 @@
 .profile-page {
   padding-block: 2.5rem 4rem;
+  min-block-size: 70dvh;
 }
 
 .profile-header {
