@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams, useOutletContext } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
 import { fetchProducts } from '../../api/productApi.js';
 import {
@@ -31,6 +31,7 @@ function getStockLabel(stock) {
 }
 
 function ProductsPage() {
+  const { isAdmin } = useOutletContext();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -356,33 +357,35 @@ function ProductsPage() {
                         </p>
                       </Link>
 
-                      <div className="catalog-card-actions">
-                        <button
-                          type="button"
-                          className="catalog-add-cart-btn"
-                          disabled={item.stock <= 0}
-                          onClick={async () => {
-                            const message = await addItem({
-                              product_id: item.id,
-                              quantity: 1,
-                            });
-                            setAddError(message);
-                            setAddedId(item.id);
-                          }}
-                        >
-                          {item.stock <= 0
-                            ? 'Hết hàng'
-                            : !addError && addedId === item.id
-                              ? 'Đã thêm vào giỏ ✓'
-                              : 'Thêm vào giỏ'}
-                        </button>
-                        {addedId === item.id && addError && <span role="alert">{addError}</span>}
-                        {!addError && addedId === item.id && (
-                          <Link to="/cart" className="catalog-view-cart-link">
-                            Xem giỏ hàng
-                          </Link>
-                        )}
-                      </div>
+                      {!isAdmin && (
+                        <div className="catalog-card-actions">
+                          <button
+                            type="button"
+                            className="catalog-add-cart-btn"
+                            disabled={item.stock <= 0}
+                            onClick={async () => {
+                              const message = await addItem({
+                                product_id: item.id,
+                                quantity: 1,
+                              });
+                              setAddError(message);
+                              setAddedId(item.id);
+                            }}
+                          >
+                            {item.stock <= 0
+                              ? 'Hết hàng'
+                              : !addError && addedId === item.id
+                                ? 'Đã thêm vào giỏ ✓'
+                                : 'Thêm vào giỏ'}
+                          </button>
+                          {addedId === item.id && addError && <span role="alert">{addError}</span>}
+                          {!addError && addedId === item.id && (
+                            <Link to="/cart" className="catalog-view-cart-link">
+                              Xem giỏ hàng
+                            </Link>
+                          )}
+                        </div>
+                      )}
                     </article>
                   );
                 })}

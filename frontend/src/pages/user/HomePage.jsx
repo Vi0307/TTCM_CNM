@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
 import { fetchHomeData, getCachedHomeData } from '../../api/homeApi.js';
 import {
@@ -104,6 +104,7 @@ function StarRating({ rating }) {
 }
 
 function HomePage() {
+  const { isAdmin } = useOutletContext();
   const initialCache = getCachedHomeData();
   const [activeBannerId, setActiveBannerId] = useState('mtb');
   const [isBannerPaused, setIsBannerPaused] = useState(false);
@@ -293,30 +294,32 @@ function HomePage() {
                           )}
                         </div>
                       </Link>
-                      <div className="home-card-actions">
-                        <button
-                          type="button"
-                          className="home-add-cart-btn"
-                          onClick={async () => {
-                            const message = await addItem({
-                              product_id: bike.id,
-                              quantity: 1,
-                            });
-                            setAddError(message);
-                            setAddedHomeId(`bike-${bike.id}`);
-                          }}
-                        >
-                          {!addError && addedHomeId === `bike-${bike.id}`
-                            ? 'Đã thêm vào giỏ ✓'
-                            : 'Thêm vào giỏ'}
-                        </button>
-                        {addedHomeId === `bike-${bike.id}` && addError && <span role="alert">{addError}</span>}
-                        {!addError && addedHomeId === `bike-${bike.id}` && (
-                          <Link to="/cart" className="home-view-cart-link">
-                            Xem giỏ hàng
-                          </Link>
-                        )}
-                      </div>
+                      {!isAdmin && (
+                        <div className="home-card-actions">
+                          <button
+                            type="button"
+                            className="home-add-cart-btn"
+                            onClick={async () => {
+                              const message = await addItem({
+                                product_id: bike.id,
+                                quantity: 1,
+                              });
+                              setAddError(message);
+                              setAddedHomeId(`bike-${bike.id}`);
+                            }}
+                          >
+                            {!addError && addedHomeId === `bike-${bike.id}`
+                              ? 'Đã thêm vào giỏ ✓'
+                              : 'Thêm vào giỏ'}
+                          </button>
+                          {addedHomeId === `bike-${bike.id}` && addError && <span role="alert">{addError}</span>}
+                          {!addError && addedHomeId === `bike-${bike.id}` && (
+                            <Link to="/cart" className="home-view-cart-link">
+                              Xem giỏ hàng
+                            </Link>
+                          )}
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -364,30 +367,32 @@ function HomePage() {
                       <h3 className="accessory-name">{item.name}</h3>
                       <p className="accessory-price">{formatVnd(displayPrice)}</p>
                     </Link>
-                    <div className="home-card-actions">
-                      <button
-                        type="button"
-                        className="home-add-cart-btn"
-                        onClick={async () => {
-                          const message = await addItem({
-                            product_id: item.id,
-                            quantity: 1,
-                          });
-                          setAddError(message);
-                          setAddedHomeId(`acc-${item.id}`);
-                        }}
-                      >
-                        {!addError && addedHomeId === `acc-${item.id}`
-                          ? 'Đã thêm vào giỏ ✓'
-                          : 'Thêm vào giỏ'}
-                      </button>
-                      {addedHomeId === `acc-${item.id}` && addError && <span role="alert">{addError}</span>}
-                      {!addError && addedHomeId === `acc-${item.id}` && (
-                        <Link to="/cart" className="home-view-cart-link">
-                          Xem giỏ hàng
-                        </Link>
-                      )}
-                    </div>
+                    {!isAdmin && (
+                      <div className="home-card-actions">
+                        <button
+                          type="button"
+                          className="home-add-cart-btn"
+                          onClick={async () => {
+                            const message = await addItem({
+                              product_id: item.id,
+                              quantity: 1,
+                            });
+                            setAddError(message);
+                            setAddedHomeId(`acc-${item.id}`);
+                          }}
+                        >
+                          {!addError && addedHomeId === `acc-${item.id}`
+                            ? 'Đã thêm vào giỏ ✓'
+                            : 'Thêm vào giỏ'}
+                        </button>
+                        {addedHomeId === `acc-${item.id}` && addError && <span role="alert">{addError}</span>}
+                        {!addError && addedHomeId === `acc-${item.id}` && (
+                          <Link to="/cart" className="home-view-cart-link">
+                            Xem giỏ hàng
+                          </Link>
+                        )}
+                      </div>
+                    )}
                   </article>
                 );
               })}
@@ -397,80 +402,82 @@ function HomePage() {
       </section>
 
       {/* 4. Đánh giá từ khách đã mua */}
-      <section className="home-section">
-        <div className="shop-container">
-          <div className="section-head">
-            <h2 className="section-title">Khách mua rồi nói gì</h2>
-          </div>
+      {!isAdmin && (
+        <section className="home-section">
+          <div className="shop-container">
+            <div className="section-head">
+              <h2 className="section-title">Khách mua rồi nói gì</h2>
+            </div>
 
-          <div className="reviews-grid">
-            <article className="review-featured-card">
-              <StarRating rating={activeReview.rating} />
-              <blockquote className="review-quote">
-                “{activeReview.quote}”
-              </blockquote>
-              <p className="review-author">{activeReview.customer}</p>
+            <div className="reviews-grid">
+              <article className="review-featured-card">
+                <StarRating rating={activeReview.rating} />
+                <blockquote className="review-quote">
+                  “{activeReview.quote}”
+                </blockquote>
+                <p className="review-author">{activeReview.customer}</p>
 
-              <div className="review-featured-footer">
-                <Link
-                  to={`/products?highlight=${activeReview.product_slug}`}
-                  className="review-cta-btn"
-                >
-                  Xem {activeReview.bike_name}
-                </Link>
-                {activeReview.image ? (
-                  <img
-                    src={resolveAssetUrl(activeReview.image)}
-                    alt={activeReview.bike_name}
-                    className="review-featured-img"
-                  />
-                ) : (
-                  <BikeSvg
-                    variant={activeReview.variant || 'city'}
-                    frameColor={activeReview.color || '#2c6b4f'}
-                    className="review-featured-svg"
-                  />
-                )}
-              </div>
-            </article>
-
-            <div className="review-list" role="tablist" aria-label="Chọn đánh giá sản phẩm">
-              {reviews.map((item) => {
-                const isSelected = item.id === activeReview.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className={`review-list-item ${isSelected ? 'is-active' : ''}`}
-                    onClick={() => setActiveReviewId(item.id)}
+                <div className="review-featured-footer">
+                  <Link
+                    to={`/products?highlight=${activeReview.product_slug}`}
+                    className="review-cta-btn"
                   >
-                    {item.image ? (
-                      <img
-                        src={resolveAssetUrl(item.image)}
-                        alt={item.bike_name}
-                        className="review-thumb-img"
-                      />
-                    ) : (
-                      <BikeSvg
-                        variant={item.variant || 'city'}
-                        frameColor={item.color || '#2c6b4f'}
-                        className="review-thumb-svg"
-                      />
-                    )}
-                    <div className="review-item-meta">
-                      <StarRating rating={item.rating} />
-                      <p className="review-item-title">{item.bike_name}</p>
-                      <p className="review-item-author">{item.customer}</p>
-                    </div>
-                  </button>
-                );
-              })}
+                    Xem {activeReview.bike_name}
+                  </Link>
+                  {activeReview.image ? (
+                    <img
+                      src={resolveAssetUrl(activeReview.image)}
+                      alt={activeReview.bike_name}
+                      className="review-featured-img"
+                    />
+                  ) : (
+                    <BikeSvg
+                      variant={activeReview.variant || 'city'}
+                      frameColor={activeReview.color || '#2c6b4f'}
+                      className="review-featured-svg"
+                    />
+                  )}
+                </div>
+              </article>
+
+              <div className="review-list" role="tablist" aria-label="Chọn đánh giá sản phẩm">
+                {reviews.map((item) => {
+                  const isSelected = item.id === activeReview.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      className={`review-list-item ${isSelected ? 'is-active' : ''}`}
+                      onClick={() => setActiveReviewId(item.id)}
+                    >
+                      {item.image ? (
+                        <img
+                          src={resolveAssetUrl(item.image)}
+                          alt={item.bike_name}
+                          className="review-thumb-img"
+                        />
+                      ) : (
+                        <BikeSvg
+                          variant={item.variant || 'city'}
+                          frameColor={item.color || '#2c6b4f'}
+                          className="review-thumb-svg"
+                        />
+                      )}
+                      <div className="review-item-meta">
+                        <StarRating rating={item.rating} />
+                        <p className="review-item-title">{item.bike_name}</p>
+                        <p className="review-item-author">{item.customer}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </>
   );
 }
