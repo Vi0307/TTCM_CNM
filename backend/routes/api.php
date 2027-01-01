@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\User\OrderController;
 use App\Http\Controllers\Api\User\ProductController;
 use App\Http\Controllers\Api\User\ProfileController;
 use App\Http\Controllers\Api\User\StripePaymentController;
+use App\Http\Middleware\BlockAdminShopping;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok']));
@@ -31,23 +32,25 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::middleware('auth:sanctum')->group(function () {
-    Route::put('/profile', [ProfileController::class, 'update']);
-    Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+Route::middleware(BlockAdminShopping::class)->group(function () {
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::put('/profile', [ProfileController::class, 'update']);
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+    });
+
+    Route::get('/cart', [CartController::class, 'index']);
+    Route::post('/cart/items', [CartController::class, 'store']);
+    Route::patch('/cart/items/{id}', [CartController::class, 'update']);
+    Route::delete('/cart/items/{id}', [CartController::class, 'destroy']);
+    Route::delete('/cart', [CartController::class, 'clear']);
+    Route::post('/cart/seed-demo', [CartController::class, 'seedDemo']);
+
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::post('/orders', [OrderController::class, 'store']);
+    Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel']);
+    Route::post('/orders/{id}/return', [OrderController::class, 'returnOrder']);
+    Route::post('/orders/{orderId}/items/{itemId}/review', [OrderController::class, 'reviewItem']);
 });
-
-Route::get('/cart', [CartController::class, 'index']);
-Route::post('/cart/items', [CartController::class, 'store']);
-Route::patch('/cart/items/{id}', [CartController::class, 'update']);
-Route::delete('/cart/items/{id}', [CartController::class, 'destroy']);
-Route::delete('/cart', [CartController::class, 'clear']);
-Route::post('/cart/seed-demo', [CartController::class, 'seedDemo']);
-
-Route::get('/orders', [OrderController::class, 'index']);
-Route::post('/orders', [OrderController::class, 'store']);
-Route::post('/orders/{id}/cancel', [OrderController::class, 'cancel']);
-Route::post('/orders/{id}/return', [OrderController::class, 'returnOrder']);
-Route::post('/orders/{orderId}/items/{itemId}/review', [OrderController::class, 'reviewItem']);
 
 Route::get('/payments/stripe/verify', [StripePaymentController::class, 'verify']);
 Route::post('/payments/stripe/webhook', [StripePaymentController::class, 'webhook']);

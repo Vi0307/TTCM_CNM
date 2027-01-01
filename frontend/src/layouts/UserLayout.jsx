@@ -11,6 +11,8 @@ function UserLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const { user, token, logout } = useAuthStore();
+  const isAdmin = user?.role === 'admin';
+  const checkingUser = Boolean(token && !user);
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const isPreviewProfile =
@@ -40,10 +42,11 @@ function UserLayout() {
   );
 
   useEffect(() => {
+    if (checkingUser || isAdmin) return;
     const controller = new AbortController();
     fetchCart(controller.signal);
     return () => controller.abort();
-  }, [fetchCart]);
+  }, [fetchCart, checkingUser, isAdmin]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,6 +118,11 @@ function UserLayout() {
     bicycleCategories.find((cat) => cat.slug === hoveredBikeCatSlug) ||
     bicycleCategories[0] ||
     null;
+
+  // Khi tải lại trang, cần biết vai trò trước khi hiện chức năng mua hàng.
+  if (checkingUser && location.pathname !== '/auth/social-callback') {
+    return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
+  }
 
   return (
     <div className="user-shell">
@@ -382,30 +390,43 @@ function UserLayout() {
                 <div className="shop-dropdown-menu" role="menu">
                   {isAuthenticated ? (
                     <>
-                      <Link
-                        to={`/profile?tab=orders${previewSuffix}`}
-                        className="shop-dropdown-item"
-                        role="menuitem"
-                        onClick={() => setAccountMenuOpen(false)}
-                      >
-                        Đơn hàng
-                      </Link>
-                      <Link
-                        to={`/profile${previewOnlyQuery}`}
-                        className="shop-dropdown-item"
-                        role="menuitem"
-                        onClick={() => setAccountMenuOpen(false)}
-                      >
-                        Thông tin cá nhân
-                      </Link>
-                      <Link
-                        to={`/profile?tab=password${previewSuffix}`}
-                        className="shop-dropdown-item"
-                        role="menuitem"
-                        onClick={() => setAccountMenuOpen(false)}
-                      >
-                        Đổi mật khẩu
-                      </Link>
+                      {isAdmin ? (
+                        <Link
+                          to="/admin"
+                          className="shop-dropdown-item"
+                          role="menuitem"
+                          onClick={() => setAccountMenuOpen(false)}
+                        >
+                          Trang quản trị
+                        </Link>
+                      ) : (
+                        <>
+                          <Link
+                            to={`/profile?tab=orders${previewSuffix}`}
+                            className="shop-dropdown-item"
+                            role="menuitem"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            Đơn hàng
+                          </Link>
+                          <Link
+                            to={`/profile${previewOnlyQuery}`}
+                            className="shop-dropdown-item"
+                            role="menuitem"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            Thông tin cá nhân
+                          </Link>
+                          <Link
+                            to={`/profile?tab=password${previewSuffix}`}
+                            className="shop-dropdown-item"
+                            role="menuitem"
+                            onClick={() => setAccountMenuOpen(false)}
+                          >
+                            Đổi mật khẩu
+                          </Link>
+                        </>
+                      )}
                       <button
                         type="button"
                         className="shop-dropdown-item shop-dropdown-item--btn"
@@ -439,7 +460,7 @@ function UserLayout() {
               )}
             </div>
 
-            {isAuthenticated && (
+            {isAuthenticated && !isAdmin && (
               <Link
                 to="/cart"
                 className="shop-icon-btn shop-cart-link"
@@ -479,7 +500,7 @@ function UserLayout() {
       </header>
 
       <main className="shop-main">
-        <Outlet />
+        <Outlet context={{ isAdmin }} />
       </main>
 
       <ChatbotWidget />
@@ -516,7 +537,11 @@ function UserLayout() {
               </Link>
             </div>
             <div className="shop-footer-col">
-              {isAuthenticated ? (
+              {isAdmin ? (
+                <Link to="/admin" className="shop-footer-link">
+                  Trang quản trị
+                </Link>
+              ) : isAuthenticated ? (
                 <>
                   <Link to="/orders" className="shop-footer-link">
                     Đơn hàng của tôi

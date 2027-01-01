@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { findImageIndexForColor } from '../../utils/productImageColor.js';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useOutletContext } from 'react-router-dom';
 import { resolveAssetUrl } from '../../api/axiosClient.js';
 import { fetchProductDetail, getCachedProductDetail } from '../../api/productApi.js';
 import {
@@ -69,6 +69,7 @@ function formatSpecLabel(key) {
 }
 
 function ProductDetailPage() {
+  const { isAdmin } = useOutletContext();
   const { slug } = useParams();
   const addItem = useCartStore((state) => state.addItem);
 
@@ -418,40 +419,42 @@ function ProductDetailPage() {
                 : 'Phiên bản này hiện đang hết hàng'}
             </p>
 
-            <div className="detail-buy-row">
-              <div className="detail-qty-stepper">
+            {!isAdmin && (
+              <div className="detail-buy-row">
+                <div className="detail-qty-stepper">
+                  <button
+                    type="button"
+                    className="detail-qty-btn"
+                    aria-label="Giảm số lượng"
+                    disabled={quantity <= 1 || maxStock <= 0}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  >
+                    −
+                  </button>
+                  <span className="detail-qty-val">{quantity}</span>
+                  <button
+                    type="button"
+                    className="detail-qty-btn"
+                    aria-label="Tăng số lượng"
+                    disabled={quantity >= maxStock || maxStock <= 0}
+                    onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
+                  >
+                    +
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  className="detail-qty-btn"
-                  aria-label="Giảm số lượng"
-                  disabled={quantity <= 1 || maxStock <= 0}
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="detail-add-btn"
+                  disabled={maxStock <= 0}
+                  onClick={handleAddToCart}
                 >
-                  −
-                </button>
-                <span className="detail-qty-val">{quantity}</span>
-                <button
-                  type="button"
-                  className="detail-qty-btn"
-                  aria-label="Tăng số lượng"
-                  disabled={quantity >= maxStock || maxStock <= 0}
-                  onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
-                >
-                  +
+                  {maxStock <= 0 ? 'Hết hàng' : 'Thêm vào giỏ'}
                 </button>
               </div>
+            )}
 
-              <button
-                type="button"
-                className="detail-add-btn"
-                disabled={maxStock <= 0}
-                onClick={handleAddToCart}
-              >
-                {maxStock <= 0 ? 'Hết hàng' : 'Thêm vào giỏ'}
-              </button>
-            </div>
-
-            {cartNotice.text && (
+            {!isAdmin && cartNotice.text && (
               <p
                 className={`detail-cart-feedback ${
                   cartNotice.type === 'error' ? 'is-error' : ''
@@ -471,7 +474,7 @@ function ProductDetailPage() {
 
         {/* 2. Thông số kỹ thuật & Đánh giá */}
         <div className="detail-info-grid">
-          <div>
+          <div style={isAdmin ? { gridColumn: '1 / -1' } : undefined}>
             <h2 className="detail-section-title">Thông số</h2>
             <table className="detail-specs-table">
               <tbody>
@@ -494,36 +497,38 @@ function ProductDetailPage() {
             </table>
           </div>
 
-          <div>
-            <h2 className="detail-section-title">Đánh giá</h2>
-            <div className="detail-reviews-box">
-              {reviews.length > 0 ? (
-                reviews.map((review) => (
-                  <article key={review.id} className="detail-review-item">
-                    <div className="detail-review-head">
-                      <span className="detail-review-author">
-                        {review.customer_name}
-                      </span>
-                      <span className="detail-review-meta">
-                        {review.rating}/5 sao
-                        {review.created_at
-                          ? `, ${new Date(review.created_at).toLocaleDateString('vi-VN')}`
-                          : ''}
-                      </span>
-                    </div>
-                    <p className="detail-review-comment">{review.comment}</p>
-                  </article>
-                ))
-              ) : (
+          {!isAdmin && (
+            <div>
+              <h2 className="detail-section-title">Đánh giá</h2>
+              <div className="detail-reviews-box">
+                {reviews.length > 0 ? (
+                  reviews.map((review) => (
+                    <article key={review.id} className="detail-review-item">
+                      <div className="detail-review-head">
+                        <span className="detail-review-author">
+                          {review.customer_name}
+                        </span>
+                        <span className="detail-review-meta">
+                          {review.rating}/5 sao
+                          {review.created_at
+                            ? `, ${new Date(review.created_at).toLocaleDateString('vi-VN')}`
+                            : ''}
+                        </span>
+                      </div>
+                      <p className="detail-review-comment">{review.comment}</p>
+                    </article>
+                  ))
+                ) : (
+                  <p className="detail-review-note">
+                    Chưa có đánh giá nào cho sản phẩm này.
+                  </p>
+                )}
                 <p className="detail-review-note">
-                  Chưa có đánh giá nào cho sản phẩm này.
+                  Bạn có thể đánh giá sau khi đơn hàng hoàn thành.
                 </p>
-              )}
-              <p className="detail-review-note">
-                Bạn có thể đánh giá sau khi đơn hàng hoàn thành.
-              </p>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* 3. Sản phẩm liên quan */}

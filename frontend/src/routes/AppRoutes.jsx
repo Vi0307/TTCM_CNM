@@ -1,5 +1,5 @@
 // Khai báo toàn bộ đường dẫn (route) của ứng dụng: trang bán hàng (/) và khu vực quản trị (/admin/*).
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Outlet, Route, Routes, useOutletContext } from 'react-router-dom';
 import AdminRouteGuard from '../components/admin/AdminRouteGuard.jsx';
 import AdminLayout from '../layouts/AdminLayout.jsx';
 import UserLayout from '../layouts/UserLayout.jsx';
@@ -46,6 +46,11 @@ function UserPlaceholderPage({ title, description }) {
   );
 }
 
+function CustomerRoutes() {
+  const { isAdmin } = useOutletContext();
+  return isAdmin ? <Navigate to="/admin" replace /> : <Outlet />;
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -54,13 +59,15 @@ function AppRoutes() {
         <Route path="/products" element={<UserProductsPage />} />
         <Route path="/products/:slug" element={<ProductDetailPage />} />
         <Route path="/accessories" element={<UserProductsPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route
-          path="/orders"
-          element={<Navigate to="/profile?tab=orders" replace />}
-        />
-        <Route path="/cart" element={<CartPage />} />
-        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route element={<CustomerRoutes />}>
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route
+            path="/orders"
+            element={<Navigate to="/profile?tab=orders" replace />}
+          />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+        </Route>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
