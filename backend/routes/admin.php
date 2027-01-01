@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Admin\OrderController;
 use App\Http\Controllers\Api\Admin\ProductController;
 use App\Http\Controllers\Api\Admin\ProductImageController;
 use App\Http\Controllers\Api\Admin\ReportController;
+use App\Http\Controllers\Api\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
@@ -38,6 +39,8 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::delete('/images/{image}', [ProductImageController::class, 'destroy']);
 
     Route::get('/reports', [ReportController::class, 'index']);
+    Route::get('/users', [UserController::class, 'index']);
+    Route::patch('/users/{id}/lock', [UserController::class, 'updateLock'])->whereNumber('id');
 
     // Quản lý đơn hàng (danh sách, chi tiết kèm lịch sử thanh toán, đổi trạng thái, hủy đơn)
     Route::get('/orders', [OrderController::class, 'index']);
