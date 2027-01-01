@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
+    // Giỏ hàng và đơn hàng dùng chung tài khoản này cho khách chưa đăng nhập.
+    private const GUEST_EMAIL = 'guest@velotech.local';
+
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
@@ -58,6 +61,7 @@ class UserController extends Controller
                 'is_locked' => $user->is_locked,
                 'email_verified' => $user->email_verified_at !== null,
                 'login_methods' => $methods,
+                'is_guest' => $user->email === self::GUEST_EMAIL,
             ];
         });
 
@@ -86,7 +90,7 @@ class UserController extends Controller
         return DB::transaction(function () use ($request, $id, $locked) {
             // Kiểm tra giới hạn trước khi truy vấn để ID quá lớn không gây lỗi PostgreSQL.
             $userId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-            $user = $userId ? User::lockForUpdate()->find($userId, ['id', 'role', 'is_locked']) : null;
+            $user = $userId ? User::lockForUpdate()->find($userId, ['id', 'role', 'email', 'is_locked']) : null;
             if (!$user) {
                 return response()->json(['message' => 'Không tìm thấy người dùng.'], 404);
             }
@@ -95,6 +99,9 @@ class UserController extends Controller
             }
             if ($user->role !== UserRole::User->value) {
                 return response()->json(['message' => 'Chỉ được khóa hoặc mở khóa tài khoản khách hàng.'], 403);
+            }
+            if ($user->email === self::GUEST_EMAIL) {
+                return response()->json(['message' => 'Không thể thay đổi tài khoản khách vãng lai dùng chung.'], 403);
             }
 
             // Gửi lại cùng yêu cầu không đảo ngược trạng thái. Mở khóa không khôi phục phiên cũ.

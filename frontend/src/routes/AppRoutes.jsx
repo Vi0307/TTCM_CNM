@@ -21,6 +21,7 @@ import OrderDetailPage from '../pages/admin/OrderDetailPage.jsx';
 import OrdersPage from '../pages/admin/OrdersPage.jsx';
 import ProductFormPage from '../pages/admin/ProductFormPage.jsx';
 import ProductsPage from '../pages/admin/ProductsPage.jsx';
+import UsersPage from '../pages/admin/UsersPage.jsx';
 import DocumentsPage from '../pages/admin/DocumentsPage.jsx';
 
 function UserPlaceholderPage({ title, description }) {
@@ -106,16 +107,7 @@ function AppRoutes() {
         <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="payments" element={<Navigate to="/admin/reports?tab=payments" replace />} />
-        <Route
-          path="users"
-          element={
-            <AdminPlaceholderPage
-              title="Người dùng"
-              subtitle="Kế hoạch ngày 01/01"
-              description="Trang quản lý danh sách người dùng và khóa/mở khóa tài khoản sẽ được làm ở bước tiếp theo."
-            />
-          }
-        />
+          <Route path="users" element={<UsersPage />} />
         <Route
           path="reviews"
           element={

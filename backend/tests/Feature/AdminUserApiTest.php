@@ -71,7 +71,7 @@ class AdminUserApiTest extends TestCase
         $this->assertSame([
             'id' => $customer->id, 'name' => $customer->name, 'email' => $customer->email,
             'phone' => '0900000000', 'role' => 'user', 'is_locked' => true,
-            'email_verified' => true, 'login_methods' => ['email', 'facebook', 'google'],
+            'email_verified' => true, 'login_methods' => ['email', 'facebook', 'google'], 'is_guest' => false,
         ], $response->json('data.0'));
     }
 
@@ -199,6 +199,16 @@ class AdminUserApiTest extends TestCase
         $this->assertFalse($admin->refresh()->is_locked);
         $this->assertFalse($other->refresh()->is_locked);
         $this->assertSame(1, $admin->tokens()->count());
+    }
+
+    public function test_shared_guest_is_identified_and_cannot_be_locked_directly(): void
+    {
+        $this->loginAdmin();
+        $guest = $this->account('guest', ['email' => 'guest@velotech.local']);
+        $this->patchJson(self::URL."/{$guest->id}/lock", ['is_locked' => true])
+            ->assertForbidden()->assertJsonPath('message', 'Không thể thay đổi tài khoản khách vãng lai dùng chung.');
+        $this->assertFalse($guest->refresh()->is_locked);
+        $this->getJson(self::URL.'?search=guest')->assertOk()->assertJsonPath('data.0.is_guest', true);
     }
 
     public function test_invalid_lock_requests_do_not_change_accounts_or_sessions(): void
