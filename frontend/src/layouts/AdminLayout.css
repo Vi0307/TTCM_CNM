@@ -46,6 +46,15 @@ body {
    Khung trang quản trị (bám Figma 1:5736 và 1:3145)
    ========================================================= */
 
+/* Giữ chỗ cho thanh cuộn khi đổi giữa trang dài và ngắn trong Admin. */
+html:has(.admin-shell) {
+  scrollbar-gutter: stable;
+}
+
+.admin-shell [aria-busy="true"][inert] {
+  opacity: 0.6;
+}
+
 .admin-shell {
   display: flex;
   min-height: 100vh;
@@ -63,7 +72,7 @@ body {
   display: none;
 }
 
-/* Sidebar bên trái: giãn theo chiều cao trang (tối thiểu 100vh) để không cắt/che 2 liên kết dưới cùng khi cửa sổ thấp */
+/* Sidebar bên trái */
 .admin-sidebar {
   width: var(--admin-sidebar-width);
   flex-shrink: 0;
@@ -279,8 +288,26 @@ body {
   text-decoration: underline;
 }
 
-/* Khi cửa sổ trình duyệt thấp (như màn hình laptop 768px), thu gọn nhẹ khoảng cách dọc sidebar
-   để toàn bộ 10 mục menu cùng "Xem trang bán hàng" và "Đăng xuất" vẫn hiển thị rõ, không bị che khuất */
+/* Trên máy tính, chỉ danh sách menu cuộn để hai liên kết cuối luôn đứng yên. */
+@media (min-width: 901px) {
+  .admin-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    align-self: flex-start;
+  }
+
+  .admin-sidebar__nav {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .admin-sidebar__link {
+    flex-shrink: 0;
+  }
+}
+
+/* Thu gọn khoảng cách khi cửa sổ thấp để hạn chế phải cuộn menu. */
 @media (max-height: 760px) and (min-width: 901px) {
   .admin-sidebar__brand {
     padding-top: 20px;
@@ -296,8 +323,7 @@ body {
   }
 
   .admin-sidebar__footer {
-    margin-top: 24px;
-    padding: 12px 28px 24px;
+    padding: 36px 28px 24px;
     gap: 14px;
   }
 }

@@ -143,13 +143,6 @@
   max-width: 380px;
 }
 
-/* Giữ vị trí các cột khi lọc từ nhiều dòng xuống một dòng. */
-@media (min-width: 901px) {
-  html:has(.orders-page) {
-    scrollbar-gutter: stable;
-  }
-}
-
 .orders-table {
   table-layout: fixed;
   min-width: 880px;
@@ -356,8 +349,28 @@
     font-size: 24px;
   }
 
+  /* Nút Xóa lọc và số đơn dùng chung một hàng, không đẩy bảng xuống khi đổi tab. */
+  .orders-page .admin-table-card__toolbar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto 38px;
+  }
+
+  .orders-page .admin-table-card__filters {
+    display: contents;
+  }
+
   .orders-search-box {
+    grid-column: 1 / -1;
     max-width: none;
+  }
+
+  .orders-page .admin-filter-reset {
+    justify-self: start;
+  }
+
+  .orders-page .admin-table-card__meta {
+    grid-column: 2;
   }
 }
 
