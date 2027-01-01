@@ -1,5 +1,5 @@
 /* Báo cáo dùng chung màu và cỡ chữ của khu vực quản trị. */
-.reports {
+.reports, .report-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
@@ -49,6 +49,11 @@
   min-width: 0;
 }
 .report-filters { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; background: var(--admin-bg-subtle); }
+/* Đặt chỉ báo lên cùng ô để mô tả xuống dòng trên điện thoại vẫn giữ nguyên chiều cao. */
+.report-description { display: grid; }
+.report-description > span { grid-area: 1 / 1; }
+.report-description > span:not(:only-child):first-child { visibility: hidden; }
+.report-description [role="status"] { color: var(--admin-primary); }
 .report-filters label { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; }
 .report-filters input, .report-filters select {
   background: white;

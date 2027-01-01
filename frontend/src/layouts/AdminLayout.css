@@ -46,6 +46,15 @@ body {
    Khung trang quản trị (bám Figma 1:5736 và 1:3145)
    ========================================================= */
 
+/* Giữ chỗ cho thanh cuộn khi đổi giữa trang dài và ngắn trong Admin. */
+html:has(.admin-shell) {
+  scrollbar-gutter: stable;
+}
+
+.admin-shell [aria-busy="true"][inert] {
+  opacity: 0.6;
+}
+
 .admin-shell {
   display: flex;
   min-height: 100vh;

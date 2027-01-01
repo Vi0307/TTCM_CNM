@@ -6,6 +6,7 @@ function AdminTableCard({
   toolbar,
   meta,
   loading = false,
+  refreshing = false,
   loadingText = 'Đang tải dữ liệu...',
   isEmpty = false,
   emptyTitle = 'Chưa có dữ liệu',
@@ -18,11 +19,11 @@ function AdminTableCard({
       {(toolbar || meta) && (
         <div className="admin-table-card__toolbar">
           <div className="admin-table-card__filters">{toolbar}</div>
-          {meta && <div className="admin-table-card__meta">{meta}</div>}
+          {meta && <div className="admin-table-card__meta" role={refreshing ? 'status' : undefined}>{meta}</div>}
         </div>
       )}
 
-      <div className="admin-table-card__body">
+      <div className="admin-table-card__body" aria-busy={refreshing} inert={refreshing ? '' : undefined}>
         {loading ? (
           <div className="admin-table-state">
             <p className="admin-table-state__desc">{loadingText}</p>

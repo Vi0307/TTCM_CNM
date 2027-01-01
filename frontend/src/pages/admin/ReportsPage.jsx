@@ -116,8 +116,6 @@ export default function ReportsPage() {
   const requestedTab = params.get('tab') ?? 'revenue';
   const tab = Object.hasOwn(tabs, requestedTab) ? requestedTab : 'revenue';
   const stock = tab === 'stock';
-  const payments = tab === 'payments';
-  const statuses = stock ? stockFilters : payments ? PAYMENT_STATUS_META : ORDER_STATUS_META;
   const today = localDay.format(new Date());
   const monthStart = today.slice(0, 8) + '01';
   const from = params.get('from') ?? monthStart;
@@ -172,6 +170,8 @@ export default function ReportsPage() {
   useEffect(() => {
     if (invalid) return;
     const controller = new AbortController();
+    // Khi quay nhanh về tab cũ, vẫn chờ lần tải mới trước khi cho xuất CSV.
+    setResult(previous => previous?.data ? { ...previous, key: null } : null);
     const filters = { tab, page, status: status || undefined, search: search || undefined };
     if (stock) {
       Object.assign(filters, { type: type || undefined, brand_id: brand || undefined, category_id: category || undefined });
@@ -198,12 +198,19 @@ export default function ReportsPage() {
     return () => controller.abort();
   }, [key, invalid, tab, page, status, search, stock, from, to, method, type, brand, category, query, setParams]);
 
-  const data = current?.data;
-  const options = result?.data?.options;
+  // Bảng và các ô tổng hợp luôn dùng đúng bộ lọc đã tạo ra dữ liệu đang hiển thị.
+  const data = result?.data;
+  const displayedTab = loading && data ? result.filters.tab : tab;
+  const showingStock = displayedTab === 'stock';
+  const showingPayments = displayedTab === 'payments';
+  const statuses = showingStock ? stockFilters : showingPayments ? PAYMENT_STATUS_META : ORDER_STATUS_META;
+  // Chỉ khóa bộ lọc cũ khi đổi loại báo cáo. Người dùng vẫn có thể chọn tab khác.
+  const filterLock = displayedTab !== tab ? '' : undefined;
+  const options = data?.options;
   // URL cũ có thể chứa mã hãng, danh mục đã xóa hoặc không khớp loại đang chọn.
   if (current?.invalidFilter) {
     filterError = current.error;
-  } else if (stock && data) {
+  } else if (stock && current?.data) {
     if (brand && !options.brands.some(b => String(b.id) === brand)) {
       filterError = 'Hãng không tồn tại.';
     } else if (category && !options.categories.some(c => String(c.id) === category && (!type || c.type === type))) {
@@ -218,6 +225,7 @@ export default function ReportsPage() {
 
   // Dùng lại bộ lọc đã tạo bảng hiện tại, bỏ trang để tải toàn bộ kết quả.
   async function exportReport() {
+    if (!current?.data || filterError || exporting) return;
     setExporting(true);
     setExportError('');
     try {
@@ -239,7 +247,7 @@ export default function ReportsPage() {
       setExporting(false);
     }
   }
-  const placeholder = stock ? 'Tên sản phẩm, kích thước, màu' : payments ? 'Mã đơn, giao dịch hoặc mã Stripe' : 'Mã đơn hàng';
+  const placeholder = showingStock ? 'Tên sản phẩm, kích thước, màu' : showingPayments ? 'Mã đơn, giao dịch hoặc mã Stripe' : 'Mã đơn hàng';
   return (
     <section className="reports">
       <header>
@@ -248,7 +256,7 @@ export default function ReportsPage() {
           <button className="admin-btn admin-btn--secondary" disabled={loading || invalid} onClick={reload}>Tải lại</button>
           <button className="admin-btn admin-btn--primary" onClick={exportReport}
             title={draft.trim() !== search ? 'Bấm Tìm để áp dụng từ khóa trước khi xuất' : 'Xuất tất cả các trang theo bộ lọc'}
-            disabled={exporting || Boolean(filterError) || !data?.meta.total || draft.trim() !== search}>
+            disabled={exporting || Boolean(filterError) || !current?.data?.meta.total || draft.trim() !== search}>
             {exporting ? 'Đang xuất…' : 'Xuất CSV'}
           </button>
         </div>
@@ -262,8 +270,8 @@ export default function ReportsPage() {
         ))}
       </nav>
       <section className="report-filters">
-        {!stock && (
-          <div className="report-dates">
+        {!showingStock && (
+          <div className="report-dates" inert={filterLock}>
             <label>Từ ngày<input type="date" value={from} onChange={e => change({ from: e.target.value })} /></label>
             <label>Đến ngày<input type="date" value={to} onChange={e => change({ to: e.target.value })} /></label>
             <div className="report-presets">
@@ -276,8 +284,8 @@ export default function ReportsPage() {
             </div>
           </div>
         )}
-        {stock && (
-          <div className="report-stock-filters">
+        {showingStock && (
+          <div className="report-stock-filters" inert={filterLock}>
             <label>Hãng
               <select value={brand} onChange={e => change({ brand_id: e.target.value })}>
                 <option value="">Tất cả hãng</option>
@@ -301,7 +309,7 @@ export default function ReportsPage() {
             </label>
           </div>
         )}
-        <form onSubmit={e => {
+        <form inert={filterLock} onSubmit={e => {
           e.preventDefault();
           change({ search: draft.trim() });
         }}>
@@ -312,12 +320,12 @@ export default function ReportsPage() {
                 if (!e.target.value && search) change({ search: '' });
               }} />
           </label>
-          {!stock && <label>Phương thức
+          {!showingStock && <label>Phương thức
             <select value={method} onChange={e => change({ method: e.target.value })}>
               <option value="">Tất cả</option><option value="cod">COD</option><option value="stripe">Stripe</option>
             </select>
           </label>}
-          {(stock || payments) && <label>Trạng thái
+          {(showingStock || showingPayments) && <label>Trạng thái
             <select value={status} onChange={e => change({ status: e.target.value })}>
               <option value="">Tất cả</option>
               {Object.entries(statuses).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}
@@ -331,18 +339,21 @@ export default function ReportsPage() {
           }}>Xóa lọc</button>
         </form>
         {draft.trim() !== search && <p>Nhấn Tìm để áp dụng từ khóa trước khi xuất báo cáo.</p>}
-        <p>{descriptions[tab]}{!stock && ' Giờ Việt Nam (UTC+7).'}</p>
+        <p className="report-description">
+          <span>{descriptions[displayedTab]}{!showingStock && ' Giờ Việt Nam (UTC+7).'}</span>
+          {loading && data && <span role="status">Đang cập nhật… Bảng hiện tại là {tabs[displayedTab]}.</span>}
+        </p>
       </section>
       {filterError ? <p role="alert">{filterError} Vui lòng sửa bộ lọc hoặc bấm “Xóa lọc”.</p>
-        : loading ? <p role="status">Đang tải báo cáo…</p>
-        : current.error ? <p role="alert">{current.error} <button onClick={reload}>Thử lại</button></p>
+        : current?.error ? <p role="alert">{current.error} <button onClick={reload}>Thử lại</button></p>
+        : !data ? <p role="status">Đang tải báo cáo…</p>
         : (
-          <>
-            {tab === 'revenue' && <RevenueSummary {...data} total={data.meta.total} onDay={day => change({ from: day, to: day })} />}
-            {tab === 'orders' && (
+          <div className="report-content" aria-busy={loading} inert={loading ? '' : undefined}>
+            {displayedTab === 'revenue' && <RevenueSummary {...data} total={data.meta.total} onDay={day => change({ from: day, to: day })} />}
+            {displayedTab === 'orders' && (
               <div className="report-counts" role="group" aria-label="Số đơn theo trạng thái">
                 {Object.entries({ '': { label: 'Tất cả' }, ...ORDER_STATUS_META }).map(([id, item]) => (
-                  <button key={id} aria-pressed={status === id} onClick={() => change({ status: id })}>
+                  <button key={id} aria-pressed={(result.filters.status || '') === id} onClick={() => change({ status: id })}>
                     <span>{item.label}</span>
                     <strong>{id ? counts[id] ?? 0 : Object.values(counts).reduce((sum, n) => sum + Number(n), 0)}</strong>
                   </button>
@@ -350,20 +361,21 @@ export default function ReportsPage() {
               </div>
             )}
             <section className="report-results">
-              <h2>{tab === 'revenue' ? 'Đơn đã thu tiền' : tab === 'orders' ? 'Đơn trong kỳ' : tabs[tab]} ({data.meta.total})
-                {stock && <span> · Tổng số lượng {data.summary.units}</span>}
+              <h2>{displayedTab === 'revenue' ? 'Đơn đã thu tiền' : displayedTab === 'orders' ? 'Đơn trong kỳ' : tabs[displayedTab]} ({data.meta.total})
+                {showingStock && <span> · Tổng số lượng {data.summary.units}</span>}
               </h2>
               {data.data.length ? (
                 <>
-                  <ReportTable tab={tab} rows={data.data} fromSearch={fromSearch} />
+                  <ReportTable tab={displayedTab} rows={data.data} fromSearch={fromSearch} />
                   <AdminPagination currentPage={data.meta.current_page} lastPage={data.meta.last_page}
                     total={data.meta.total} from={data.meta.from} to={data.meta.to}
-                    itemLabel={stock ? 'biến thể' : payments ? 'giao dịch' : 'đơn hàng'}
+                    itemLabel={showingStock ? 'biến thể' : showingPayments ? 'giao dịch' : 'đơn hàng'}
+                    disabled={loading}
                     onPageChange={number => change({ page: number })} />
                 </>
               ) : <p>Không có dữ liệu phù hợp. Hãy thử thay đổi bộ lọc.</p>}
             </section>
-          </>
+          </div>
         )}
     </section>
   );

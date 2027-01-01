@@ -194,7 +194,6 @@ function OrdersPage() {
         // tự chuyển về trang hợp lệ gần nhất.
         const validLastPage = Math.max(1, result.meta.last_page || 1);
         if (currentPage > validLastPage) {
-          setMeta(result.meta);
           setSearchParams(
             buildQueryParams({
               status: activeStatus,
@@ -398,11 +397,10 @@ function OrdersPage() {
 
   const hasFilters = activeStatus !== 'all' || urlSearch !== '';
   const isQueryMismatched = loadedQueryKey !== currentQueryKey;
-  const showTableLoading = loading || (refreshing && isQueryMismatched);
-  const showTableBlockingError =
-    Boolean(listError) && !showTableLoading && isQueryMismatched;
-  const showInlineRefreshError =
-    Boolean(listError) && !showTableLoading && !isQueryMismatched;
+  // Khóa cả dòng và phân trang ngay khi URL đổi, trước khi yêu cầu mới bắt đầu.
+  const updatingList = !loading && !listError && (refreshing || isQueryMismatched);
+  const showTableBlockingError = Boolean(listError) && isQueryMismatched;
+  const showInlineRefreshError = Boolean(listError) && !isQueryMismatched;
 
   const isDrawerOpen = selectedOrderId !== null;
   const drawerStatus =
@@ -417,11 +415,11 @@ function OrdersPage() {
         <button
           type="button"
           className="admin-btn admin-btn--secondary orders-reload-btn"
-          disabled={loading || refreshing}
+          disabled={loading || updatingList}
           onClick={handleReloadAll}
         >
-          <ReloadIcon spinning={loading || refreshing} />
-          <span>{refreshing ? 'Đang tải...' : 'Tải lại'}</span>
+          <ReloadIcon spinning={loading || updatingList} />
+          <span>Tải lại</span>
         </button>
       </header>
 
@@ -467,10 +465,11 @@ function OrdersPage() {
       )}
 
       <AdminTableCard
-        loading={showTableLoading}
+        loading={loading}
+        refreshing={updatingList}
         loadingText="Đang tải danh sách đơn hàng..."
         isEmpty={
-          !showTableLoading &&
+          !loading &&
           !showTableBlockingError &&
           !listError &&
           orders.length === 0
@@ -525,7 +524,7 @@ function OrdersPage() {
           </>
         }
         meta={
-          showTableLoading || refreshing
+          loading || updatingList
             ? 'Đang cập nhật...'
             : showTableBlockingError
               ? 'Tải dữ liệu thất bại'
@@ -629,7 +628,7 @@ function OrdersPage() {
               from={meta.from}
               to={meta.to}
               itemLabel="đơn hàng"
-              disabled={refreshing}
+              disabled={updatingList}
               onPageChange={handlePageChange}
             />
           </>
