@@ -40,6 +40,7 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
     Route::get('/reports', [ReportController::class, 'index']);
     Route::get('/users', [UserController::class, 'index']);
+    Route::patch('/users/{id}/lock', [UserController::class, 'updateLock'])->whereNumber('id');
 
     // Quản lý đơn hàng (danh sách, chi tiết kèm lịch sử thanh toán, đổi trạng thái, hủy đơn)
     Route::get('/orders', [OrderController::class, 'index']);

@@ -25,6 +25,7 @@ class AdminUserApiTest extends TestCase
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         (require database_path('migrations/2026_01_01_000001_create_users_and_auth_tables.php'))->up();
+        (require database_path('migrations/2026_01_01_000005_create_personal_access_tokens_table.php'))->up();
     }
 
     private function account(string $name, array $attributes = []): User
@@ -138,5 +139,98 @@ class AdminUserApiTest extends TestCase
         $this->loginAdmin();
         $this->getJson(self::URL.'?'.http_build_query([$field => $value]))
             ->assertUnprocessable()->assertJsonPath("errors.$field.0", $message);
+    }
+
+    public function test_lock_revokes_only_the_customers_sessions_and_unlock_requires_a_new_login(): void
+    {
+        $admin = $this->loginAdmin();
+        $admin->createToken('TEST-admin');
+        $other = $this->account('other');
+        $other->createToken('TEST-other');
+        $password = bin2hex(random_bytes(12));
+        $customer = $this->account('buyer', ['password' => bcrypt($password)]);
+        $oldToken = $customer->createToken('TEST-phone')->plainTextToken;
+        $customer->createToken('TEST-desktop');
+        $url = self::URL."/{$customer->id}/lock";
+        $credentials = ['email' => $customer->email, 'password' => $password];
+
+        // Gửi lặp cùng yêu cầu không được đảo ngược trạng thái.
+        foreach ([true, true, false, false] as $locked) {
+            $this->patchJson($url, ['is_locked' => $locked, 'role' => 'admin'])
+                ->assertOk()->assertJsonPath('data.id', $customer->id)
+                ->assertJsonPath('data.is_locked', $locked);
+            $this->assertSame($locked, $customer->refresh()->is_locked);
+            $this->assertSame('user', $customer->role);
+            $this->assertSame(0, $customer->tokens()->count());
+            if ($locked) {
+                $this->postJson('/api/auth/login', $credentials)->assertForbidden();
+            }
+        }
+        $this->assertSame(1, $admin->tokens()->count());
+        $this->assertSame(1, $other->tokens()->count());
+
+        // Bỏ phiên Admin đã giả lập để thử lại bằng token thật của khách.
+        $this->app['auth']->forgetGuards();
+        $this->withToken($oldToken)->getJson('/api/auth/me')->assertUnauthorized();
+        $this->postJson('/api/auth/login', $credentials)->assertOk()->assertJsonPath('user.id', $customer->id);
+    }
+
+    public function test_only_active_admin_can_change_lock_status(): void
+    {
+        $customer = $this->account('buyer');
+        $customer->createToken('TEST-session');
+        $url = self::URL."/{$customer->id}/lock";
+        $this->patchJson($url, ['is_locked' => true])->assertUnauthorized();
+        $this->actingAs($this->account('other'), 'sanctum')->patchJson($url, ['is_locked' => true])->assertForbidden();
+        $locked = $this->account('locked', ['role' => 'admin', 'is_locked' => true]);
+        $this->actingAs($locked, 'sanctum')->patchJson($url, ['is_locked' => true])->assertForbidden();
+        $this->assertFalse($customer->refresh()->is_locked);
+        $this->assertSame(1, $customer->tokens()->count());
+    }
+
+    public function test_admin_cannot_lock_self_or_change_another_admin(): void
+    {
+        $admin = $this->loginAdmin();
+        $admin->createToken('TEST-session');
+        $other = $this->account('other', ['role' => 'admin']);
+        $this->patchJson(self::URL."/{$admin->id}/lock", ['is_locked' => true])
+            ->assertForbidden()->assertJsonPath('message', 'Bạn không thể tự khóa tài khoản của mình.');
+        $this->patchJson(self::URL."/{$other->id}/lock", ['is_locked' => true])->assertForbidden();
+        $this->assertFalse($admin->refresh()->is_locked);
+        $this->assertFalse($other->refresh()->is_locked);
+        $this->assertSame(1, $admin->tokens()->count());
+    }
+
+    public function test_invalid_lock_requests_do_not_change_accounts_or_sessions(): void
+    {
+        $this->loginAdmin();
+        $user = $this->account('buyer');
+        $user->createToken('TEST-session');
+        $url = self::URL."/{$user->id}/lock";
+        foreach ([[], ['is_locked' => null], ['is_locked' => 'false'], ['is_locked' => 2], ['is_locked' => [true]]] as $body) {
+            $this->patchJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('is_locked');
+        }
+        foreach (['0', '99999', '99999999999999999999'] as $id) {
+            $this->patchJson(self::URL."/$id/lock", ['is_locked' => true])
+                ->assertNotFound()->assertJsonPath('message', 'Không tìm thấy người dùng.');
+        }
+        $this->assertFalse($user->refresh()->is_locked);
+        $this->assertSame(1, $user->tokens()->count());
+    }
+
+    public function test_lock_and_token_revocation_roll_back_together_on_failure(): void
+    {
+        $this->loginAdmin();
+        $user = $this->account('buyer');
+        $user->createToken('TEST-session');
+        DB::listen(function ($query) {
+            if (str_starts_with($query->sql, 'delete from "personal_access_tokens"')) {
+                throw new \RuntimeException('TEST-Lỗi thu hồi phiên');
+            }
+        });
+
+        $this->patchJson(self::URL."/{$user->id}/lock", ['is_locked' => true])->assertServerError();
+        $this->assertFalse($user->refresh()->is_locked);
+        $this->assertSame(1, $user->tokens()->count());
     }
 }

@@ -1,13 +1,15 @@
 <?php
 
-// Danh sách người dùng cho trang quản trị, có tìm kiếm và phân trang.
+// Quản lý danh sách người dùng và trạng thái khóa tài khoản trên trang quản trị.
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
@@ -70,5 +72,44 @@ class UserController extends Controller
                 'to' => $users->lastItem(),
             ],
         ]);
+    }
+
+    public function updateLock(Request $request, string $id): JsonResponse
+    {
+        $locked = $request->validate([
+            'is_locked' => 'required|boolean:strict',
+        ], [
+            'is_locked.required' => 'Vui lòng chọn trạng thái khóa tài khoản.',
+            'is_locked.boolean' => 'Trạng thái khóa tài khoản phải là true hoặc false.',
+        ])['is_locked'];
+
+        return DB::transaction(function () use ($request, $id, $locked) {
+            // Kiểm tra giới hạn trước khi truy vấn để ID quá lớn không gây lỗi PostgreSQL.
+            $userId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $user = $userId ? User::lockForUpdate()->find($userId, ['id', 'role', 'is_locked']) : null;
+            if (!$user) {
+                return response()->json(['message' => 'Không tìm thấy người dùng.'], 404);
+            }
+            if ($user->is($request->user())) {
+                return response()->json(['message' => 'Bạn không thể tự khóa tài khoản của mình.'], 403);
+            }
+            if ($user->role !== UserRole::User->value) {
+                return response()->json(['message' => 'Chỉ được khóa hoặc mở khóa tài khoản khách hàng.'], 403);
+            }
+
+            // Gửi lại cùng yêu cầu không đảo ngược trạng thái. Mở khóa không khôi phục phiên cũ.
+            if ($user->is_locked !== $locked) {
+                $user->is_locked = $locked;
+                $user->save();
+            }
+            if ($locked) {
+                $user->tokens()->delete();
+            }
+
+            return response()->json([
+                'message' => $locked ? 'Đã khóa tài khoản.' : 'Đã mở khóa tài khoản.',
+                'data' => ['id' => $user->id, 'is_locked' => $user->is_locked],
+            ]);
+        });
     }
 }
