@@ -864,7 +864,7 @@ export default function DashboardPage() {
 
             <Link
               className="dash-kpi-card"
-              to={`/admin/reports?tab=orders&${periodQuery}`}
+              to={`/admin/orders?${periodQuery}&status=all`}
             >
               <div className="dash-kpi-card__head">
                 <span className="dash-kpi-card__label">Số đơn trong kỳ</span>
@@ -968,6 +968,9 @@ export default function DashboardPage() {
                   >
                     Chi tiết →
                   </Link>
+                  <Link className="dash-card__link" to={`/admin/reports?tab=payments&${periodQuery}`}>
+                    Xem giao dịch →
+                  </Link>
                 </div>
                 <div className="dash-card__body">
                   <div className="dash-method-split">
@@ -1039,7 +1042,7 @@ export default function DashboardPage() {
                   </div>
                   <Link
                     className="dash-card__link"
-                    to={`/admin/reports?tab=orders&${periodQuery}`}
+                    to={`/admin/orders?${periodQuery}&status=all`}
                   >
                     Xem tất cả →
                   </Link>
@@ -1062,7 +1065,7 @@ export default function DashboardPage() {
                           <Link
                             key={key}
                             className="status-row"
-                            to={`/admin/reports?tab=orders&${periodQuery}&status=${key}`}
+                            to={`/admin/orders?${periodQuery}&status=${key}`}
                           >
                             <span className="status-row__label">
                               <span

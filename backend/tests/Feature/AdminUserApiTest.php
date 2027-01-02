@@ -25,6 +25,7 @@ class AdminUserApiTest extends TestCase
         $this->assertSame('sqlite', DB::connection()->getDriverName());
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         (require database_path('migrations/2026_01_01_000001_create_users_and_auth_tables.php'))->up();
+        (require database_path('migrations/2026_01_01_000003_create_commerce_and_content_tables.php'))->up();
         (require database_path('migrations/2026_01_01_000005_create_personal_access_tokens_table.php'))->up();
     }
 
@@ -72,7 +73,33 @@ class AdminUserApiTest extends TestCase
             'id' => $customer->id, 'name' => $customer->name, 'email' => $customer->email,
             'phone' => '0900000000', 'role' => 'user', 'is_locked' => true,
             'email_verified' => true, 'login_methods' => ['email', 'facebook', 'google'], 'is_guest' => false,
+            'created_at' => $customer->created_at->toDateTimeString(), 'orders_count' => 0,
         ], $response->json('data.0'));
+    }
+
+    public function test_ngay_dang_ky_va_so_don_cua_tung_nguoi_khong_truy_van_tung_dong(): void
+    {
+        $this->loginAdmin();
+        $buyer = $this->account('buyer', ['created_at' => '2027-01-01 17:00:00']);
+        $this->account('no-orders');
+        foreach (['pending', 'cancelled'] as $status) {
+            DB::table('orders')->insert([
+                'user_id' => $buyer->id, 'receiver_name' => 'TEST-buyer',
+                'phone' => '0900000000', 'address' => 'TEST-address',
+                'payment_method' => 'cod', 'status' => $status, 'total' => 100000,
+            ]);
+        }
+
+        DB::enableQueryLog();
+        $this->getJson(self::URL.'?per_page=1')->assertOk()->assertJsonPath('data.0.orders_count', 0);
+        $oneRow = count(DB::getQueryLog());
+        DB::flushQueryLog();
+        $this->getJson(self::URL)->assertOk()
+            ->assertJsonPath('data.1.created_at', '2027-01-01 17:00:00')
+            ->assertJsonPath('data.1.orders_count', 2)
+            ->assertJsonPath('data.2.orders_count', 0);
+        $this->assertCount($oneRow, DB::getQueryLog());
+        DB::disableQueryLog();
     }
 
     public function test_social_only_account_and_email_only_account_are_distinct(): void
