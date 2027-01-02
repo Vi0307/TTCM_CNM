@@ -34,7 +34,7 @@ class ProductRecommendationService
         return false;
     }
 
-    public function recommend(string $message): array
+    public function recommend(string $message, string $historyText = ''): array
     {
         $constraints = $this->extractConstraints($message);
 
@@ -170,7 +170,7 @@ class ProductRecommendationService
         }
 
         return [
-            'reply' => $this->generateAdvice($message, $recommendations, $constraints),
+            'reply' => $this->generateAdvice($message, $recommendations, $constraints, $historyText),
             'products' => $recommendations,
         ];
     }
@@ -287,7 +287,7 @@ class ProductRecommendationService
         return 'Mình chưa tìm thấy sản phẩm phù hợp trong catalog hiện tại. Bạn cho mình thêm ngân sách hoặc nhu cầu sử dụng nhé.';
     }
 
-    private function generateAdvice(string $question, array $products, array $constraints): string
+    private function generateAdvice(string $question, array $products, array $constraints, string $historyText = ''): string
     {
         $fallback = $constraints['height'] !== null
             ? "Mình đã lọc các mẫu còn hàng có variant ghi nhận phù hợp chiều cao {$constraints['height']} cm. Xem size và giá hiện tại trên từng thẻ sản phẩm nhé."
@@ -302,7 +302,8 @@ class ProductRecommendationService
         $heightNote = $constraints['height'] !== null
             ? "Chiều cao khách: {$constraints['height']} cm. Chỉ dựa vào available_variants đã lọc để nói về độ vừa size."
             : 'Khách chưa cung cấp chiều cao; không kết luận size nào vừa.';
-        $prompt = "Bạn là nhân viên tư vấn xe đạp và phụ kiện của cửa hàng. Trả lời ngắn gọn bằng tiếng Việt dựa DUY NHẤT trên catalog JSON bên dưới. Giải thích mẫu nào hợp nhu cầu trong câu hỏi và vì sao, chỉ khi description, terrain hoặc specifications có dữ liệu chứng minh. Không bịa sản phẩm, giá, tồn kho, size hoặc thông số; không tự kết luận phụ kiện tương thích nếu catalog không ghi rõ. Không lặp giá/size nếu không cần vì thẻ sản phẩm sẽ hiển thị dữ liệu chính xác. Nếu thiếu dữ liệu để kết luận, nói rõ giới hạn và hỏi thêm một câu phù hợp. {$heightNote} Answer in at most 3 short sentences. Do not use Markdown, asterisks, numbered lists, or repeat product names, prices, or sizes already shown on product cards.\n\nCÂU HỎI: {$question}\n\nCATALOG JSON:\n{$catalogContext}";
+        $historySection = $historyText !== '' ? "\n\nLỊCH SỬ HỘI THOẠI GẦN ĐÂY:\n{$historyText}" : '';
+        $prompt = "Bạn là nhân viên tư vấn xe đạp và phụ kiện của cửa hàng. Trả lời ngắn gọn bằng tiếng Việt dựa DUY NHẤT trên catalog JSON bên dưới. Giải thích mẫu nào hợp nhu cầu trong câu hỏi và vì sao, chỉ khi description, terrain hoặc specifications có dữ liệu chứng minh. Không bịa sản phẩm, giá, tồn kho, size hoặc thông số; không tự kết luận phụ kiện tương thích nếu catalog không ghi rõ. Không lặp giá/size nếu không cần vì thẻ sản phẩm sẽ hiển thị dữ liệu chính xác. Nếu thiếu dữ liệu để kết luận, nói rõ giới hạn và hỏi thêm một câu phù hợp. {$heightNote} Answer in at most 3 short sentences. Do not use Markdown, asterisks, numbered lists, or repeat product names, prices, or sizes already shown on product cards.{$historySection}\n\nCÂU HỎI: {$question}\n\nCATALOG JSON:\n{$catalogContext}";
 
         try {
             $response = Http::connectTimeout(5)->timeout(20)->post(
