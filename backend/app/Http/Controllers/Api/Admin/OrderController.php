@@ -8,6 +8,8 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\OrderCancellationService;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -62,6 +64,8 @@ class OrderController extends Controller
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', Rule::in(array_merge(['all'], self::ALLOWED_STATUSES))],
+            'from' => 'bail|required_with:to|filled|date_format:Y-m-d|after_or_equal:0001-01-01',
+            'to' => 'bail|required_with:from|filled|date_format:Y-m-d|after_or_equal:from',
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ], [
@@ -69,6 +73,14 @@ class OrderController extends Controller
             'search.max' => 'Từ khóa tìm kiếm không được vượt quá 100 ký tự.',
             'status.string' => 'Trạng thái lọc đơn hàng phải là chuỗi hợp lệ.',
             'status.in' => 'Trạng thái lọc đơn hàng không hợp lệ.',
+            'from.required_with' => 'Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc.',
+            'to.required_with' => 'Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc.',
+            'from.filled' => 'Vui lòng chọn ngày bắt đầu.',
+            'to.filled' => 'Vui lòng chọn ngày kết thúc.',
+            'from.date_format' => 'Ngày bắt đầu không hợp lệ.',
+            'from.after_or_equal' => 'Ngày bắt đầu không hợp lệ.',
+            'to.date_format' => 'Ngày kết thúc không hợp lệ.',
+            'to.after_or_equal' => 'Ngày kết thúc không được trước ngày bắt đầu.',
             'page.integer' => 'Số trang phải là số nguyên dương.',
             'page.min' => 'Số trang phải lớn hơn hoặc bằng 1.',
             'per_page.integer' => 'Số lượng đơn mỗi trang phải là số nguyên.',
@@ -81,7 +93,17 @@ class OrderController extends Controller
         $rawKeyword = isset($validated['search']) ? trim($validated['search']) : '';
         $statusFilter = isset($validated['status']) ? trim($validated['status']) : '';
 
-        $query = DB::table('orders')->select([
+        $query = DB::table('orders');
+        if (isset($validated['from'], $validated['to'])) {
+            // Mốc cuối là 00:00 ngày kế tiếp ở Việt Nam để tính đủ cả ngày kết thúc.
+            $from = CarbonImmutable::parse($validated['from'], 'Asia/Ho_Chi_Minh')->utc();
+            $until = CarbonImmutable::parse($validated['to'], 'Asia/Ho_Chi_Minh')->addDay()->utc();
+            $query->where('orders.created_at', '>=', $from)->where('orders.created_at', '<', $until);
+        }
+
+        // Số trên các tab chỉ phụ thuộc kỳ, không phụ thuộc tab, từ khóa hay trang đang xem.
+        $statusCounts = $this->buildStatusCounts(clone $query);
+        $query->select([
             'orders.id',
             'orders.user_id',
             'orders.receiver_name',
@@ -158,7 +180,7 @@ class OrderController extends Controller
                 'total' => $paginator->total(),
                 'from' => $paginator->firstItem(),
                 'to' => $paginator->lastItem(),
-                'status_counts' => $this->buildStatusCounts(),
+                'status_counts' => $statusCounts,
             ],
         ]);
     }
@@ -500,7 +522,7 @@ class OrderController extends Controller
      *
      * @return array<string, int>
      */
-    private function buildStatusCounts(): array
+    private function buildStatusCounts(Builder $query): array
     {
         $counts = [
             'all' => 0,
@@ -511,7 +533,7 @@ class OrderController extends Controller
             'cancelled' => 0,
         ];
 
-        $rows = DB::table('orders')
+        $rows = $query
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
             ->get();

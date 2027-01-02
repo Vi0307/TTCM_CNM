@@ -31,7 +31,11 @@ class UserController extends Controller
 
         // Tài khoản mạng xã hội cũng có email. Chỉ đánh dấu đăng nhập bằng email khi đã có mật khẩu.
         $query = User::query()
-            ->select(['id', 'name', 'email', 'phone', 'role', 'is_locked', 'email_verified_at'])
+            ->select(['id', 'name', 'email', 'phone', 'role', 'is_locked', 'email_verified_at', 'created_at'])
+            ->selectSub(
+                DB::table('orders')->selectRaw('COUNT(*)')->whereColumn('orders.user_id', 'users.id'),
+                'orders_count'
+            )
             ->selectRaw('CASE WHEN password IS NULL THEN 0 ELSE 1 END AS has_password')
             ->with('socialAccounts:user_id,provider');
 
@@ -62,6 +66,8 @@ class UserController extends Controller
                 'email_verified' => $user->email_verified_at !== null,
                 'login_methods' => $methods,
                 'is_guest' => $user->email === self::GUEST_EMAIL,
+                'created_at' => $user->created_at?->toDateTimeString(),
+                'orders_count' => (int) $user->orders_count,
             ];
         });
 

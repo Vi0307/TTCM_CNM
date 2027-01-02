@@ -271,6 +271,37 @@ class AdminOrderApiTest extends TestCase
             ->assertJsonPath('meta.status_counts.all', 3);
     }
 
+    public function test_loc_theo_ngay_dat_gio_viet_nam_va_dem_tab_truoc_khi_loc_trang_thai(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $this->createOrder(['created_at' => '2027-01-01 16:59:59']);
+        $first = $this->createOrder(['created_at' => '2027-01-01 17:00:00']);
+        $this->createOrder(['created_at' => '2027-01-02 16:59:59', 'status' => 'cancelled']);
+        $this->createOrder(['created_at' => '2027-01-02 17:00:00']);
+
+        $url = '/api/admin/orders?from=2027-01-02&to=2027-01-02';
+        $this->getJson($url.'&per_page=1&page=2')->assertOk()
+            ->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.id', $first);
+        $this->getJson($url.'&status=pending&search=%23'.$first)->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $first)
+            ->assertJsonPath('meta.status_counts.all', 2)
+            ->assertJsonPath('meta.status_counts.pending', 1)
+            ->assertJsonPath('meta.status_counts.cancelled', 1);
+        $this->getJson('/api/admin/orders')->assertOk()->assertJsonPath('meta.status_counts.all', 4);
+    }
+
+    public function test_loc_ngay_dat_phai_du_cap_ngay_hop_le_va_dung_thu_tu(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        foreach ([
+            'from=2027-01-02', 'to=2027-01-02', 'from=&to=',
+            'from=2027-02-30&to=2027-03-01', 'from=2027-01-02&to=2027-01-01',
+            'from[]=2027-01-01&to=2027-01-02',
+        ] as $query) {
+            $this->getJson('/api/admin/orders?'.$query)->assertUnprocessable();
+        }
+    }
+
     public function test_chi_tiet_don_co_san_pham_anh_payments_moi_nhat_truoc_va_co_thao_tac(): void
     {
         $now = now();
@@ -866,7 +897,7 @@ class AdminOrderApiTest extends TestCase
             'payment_method' => $overrides['payment_method'] ?? 'cod',
             'status' => $overrides['status'] ?? 'pending',
             'total' => $total,
-            'created_at' => $now,
+            'created_at' => $overrides['created_at'] ?? $now,
             'updated_at' => $now,
         ];
 

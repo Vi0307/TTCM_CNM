@@ -10,7 +10,6 @@ const ADMIN_MENU_ITEMS = [
   { label: 'Báo cáo', to: '/admin/reports' },
   { label: 'Người dùng', to: '/admin/users' },
   { label: 'Đánh giá', to: '/admin/reviews' },
-  { label: 'Banner', to: '/admin/banners' },
   { label: 'Tài liệu chatbot', to: '/admin/documents' },
   { label: 'Hội thoại chatbot', to: '/admin/conversations' },
 ];

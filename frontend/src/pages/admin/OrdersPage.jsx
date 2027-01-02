@@ -59,10 +59,12 @@ function parsePositivePage(rawValue) {
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
 }
 
-function buildQueryParams({ status, search, page }) {
+function buildQueryParams({ status, search, page, from = null, to = null }) {
   const next = new URLSearchParams();
   if (status && status !== 'all') next.set('status', status);
   if (search) next.set('search', search);
+  if (from !== null) next.set('from', from);
+  if (to !== null) next.set('to', to);
   if (page > 1) next.set('page', String(page));
   return next;
 }
@@ -104,19 +106,25 @@ function OrdersPage() {
     .trim()
     .slice(0, SEARCH_MAX_LENGTH);
   const currentPage = parsePositivePage(searchParams.get('page'));
+  const from = searchParams.get('from');
+  const to = searchParams.get('to');
+  const hasDates = from !== null || to !== null;
+  const [draftFrom, setDraftFrom] = useState(from ?? '');
+  const [draftTo, setDraftTo] = useState(to ?? '');
+  const [dateError, setDateError] = useState('');
 
   const searchRef = useRef(null);
   const [searchInput, setSearchInput] = useState(urlSearch);
   const [orders, setOrders] = useState([]);
   const [meta, setMeta] = useState(INITIAL_META);
-  // Lưu khóa bộ lọc (status|search|page) của dữ liệu đang hiển thị để tránh hiển thị nhầm dữ liệu cũ khi chuyển bộ lọc bị lỗi.
+  // Chỉ cho thao tác trên dữ liệu khớp bộ lọc hiện tại.
   const [loadedQueryKey, setLoadedQueryKey] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [listError, setListError] = useState('');
   const [toast, setToast] = useState({ message: '', type: 'success' });
 
-  const currentQueryKey = `${activeStatus}|${urlSearch}|${currentPage}`;
+  const currentQueryKey = JSON.stringify([activeStatus, urlSearch, currentPage, from, to]);
 
   // Trạng thái Panel xem nhanh (AdminDrawer)
   const [selectedOrderId, setSelectedOrderId] = useState(null);
@@ -132,6 +140,12 @@ function OrdersPage() {
   const detailRequestIdRef = useRef(0);
   const detailAbortRef = useRef(null);
 
+  useEffect(() => {
+    setDraftFrom(from ?? '');
+    setDraftTo(to ?? '');
+    setDateError('');
+  }, [from, to]);
+
   // Đồng bộ lại ô nhập tìm kiếm khi người dùng bấm nút Back/Forward của trình duyệt.
   useEffect(() => {
     setSearchInput(urlSearch);
@@ -144,13 +158,13 @@ function OrdersPage() {
 
     const timer = setTimeout(() => {
       setSearchParams(
-        buildQueryParams({ status: activeStatus, search: trimmed, page: 1 }),
+        buildQueryParams({ status: activeStatus, search: trimmed, page: 1, from, to }),
         { replace: true }
       );
     }, SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [searchInput, urlSearch, activeStatus, setSearchParams]);
+  }, [searchInput, urlSearch, activeStatus, from, to, setSearchParams]);
 
   // Dọn dẹp các request đang chạy nếu rời trang.
   useEffect(() => {
@@ -182,6 +196,8 @@ function OrdersPage() {
         };
         if (activeStatus !== 'all') params.status = activeStatus;
         if (urlSearch) params.search = urlSearch;
+        if (from !== null) params.from = from;
+        if (to !== null) params.to = to;
 
         const result = await getAdminOrders(params, {
           signal: controller.signal,
@@ -198,6 +214,7 @@ function OrdersPage() {
             buildQueryParams({
               status: activeStatus,
               search: urlSearch,
+              from, to,
               page: validLastPage,
             }),
             { replace: true }
@@ -223,7 +240,7 @@ function OrdersPage() {
         }
       }
     },
-    [activeStatus, urlSearch, currentPage, currentQueryKey, setSearchParams]
+    [activeStatus, urlSearch, currentPage, from, to, currentQueryKey, setSearchParams]
   );
 
   useEffect(() => {
@@ -286,7 +303,7 @@ function OrdersPage() {
   const handleTabChange = (nextStatus) => {
     if (nextStatus === activeStatus) return;
     setSearchParams(
-      buildQueryParams({ status: nextStatus, search: urlSearch, page: 1 })
+      buildQueryParams({ status: nextStatus, search: urlSearch, page: 1, from, to })
     );
   };
 
@@ -295,14 +312,36 @@ function OrdersPage() {
       buildQueryParams({
         status: activeStatus,
         search: urlSearch,
+        from, to,
         page: nextPage,
       })
     );
   };
 
-  const handleResetFilters = () => {
-    setSearchInput('');
-    setSearchParams(buildQueryParams({ status: 'all', search: '', page: 1 }));
+  const handleApplyDates = (event) => {
+    event.preventDefault();
+    if (!draftFrom || !draftTo) {
+      setDateError('Vui lòng chọn đủ ngày bắt đầu và ngày kết thúc.');
+      return;
+    }
+    if (draftTo < draftFrom) {
+      setDateError('Ngày kết thúc không được trước ngày bắt đầu.');
+      return;
+    }
+    setDateError('');
+    setSearchParams(buildQueryParams({
+      status: activeStatus, search: searchInput.trim(), page: 1, from: draftFrom, to: draftTo,
+    }));
+  };
+
+  const handleResetFilters = (datesOnly = false) => {
+    setDraftFrom('');
+    setDraftTo('');
+    setDateError('');
+    if (!datesOnly) setSearchInput('');
+    setSearchParams(buildQueryParams({
+      status: datesOnly ? activeStatus : 'all', search: datesOnly ? searchInput.trim() : '', page: 1,
+    }));
   };
 
   // Nút Tải lại ở đầu trang và trong Panel đều đồng bộ cả danh sách lẫn đơn đang mở.
@@ -395,7 +434,7 @@ function OrdersPage() {
     }
   };
 
-  const hasFilters = activeStatus !== 'all' || urlSearch !== '';
+  const hasFilters = activeStatus !== 'all' || urlSearch !== '' || hasDates;
   const isQueryMismatched = loadedQueryKey !== currentQueryKey;
   // Khóa cả dòng và phân trang ngay khi URL đổi, trước khi yêu cầu mới bắt đầu.
   const updatingList = !loading && !listError && (refreshing || isQueryMismatched);
@@ -423,7 +462,7 @@ function OrdersPage() {
         </button>
       </header>
 
-      {/* 6 tab lọc trạng thái kèm số đếm toàn hệ thống từ meta.status_counts */}
+      {/* Các tab đếm toàn bộ đơn trong khoảng ngày đã áp dụng. */}
       <div
         className="orders-tabs"
         role="tablist"
@@ -431,7 +470,7 @@ function OrdersPage() {
       >
         {ORDER_STATUS_TABS.map((tab) => {
           const isActive = activeStatus === tab.key;
-          const count = meta.status_counts?.[tab.key] ?? 0;
+          const count = loading || isQueryMismatched ? '—' : meta.status_counts?.[tab.key] ?? 0;
 
           return (
             <button
@@ -512,12 +551,29 @@ function OrdersPage() {
               />
             </div>
 
-            {hasFilters && (
-              <button
-                type="button"
-                className="admin-filter-reset"
-                onClick={handleResetFilters}
-              >
+            <form className="orders-dates" aria-label="Lọc theo ngày đặt" onSubmit={handleApplyDates}>
+              <label>Từ ngày
+                <input type="date" value={draftFrom} onChange={(e) => {
+                  setDraftFrom(e.target.value);
+                  setDateError('');
+                }} />
+              </label>
+              <label>Đến ngày
+                <input type="date" value={draftTo} onChange={(e) => {
+                  setDraftTo(e.target.value);
+                  setDateError('');
+                }} />
+              </label>
+              <button type="submit" className="admin-btn admin-btn--primary">Áp dụng</button>
+              {(hasDates || draftFrom || draftTo) && (
+                <button type="button" className="admin-filter-reset" onClick={() => handleResetFilters(true)}>
+                  Bỏ lọc ngày
+                </button>
+              )}
+              {dateError && <span className="orders-dates__error" role="alert">{dateError}</span>}
+            </form>
+            {(activeStatus !== 'all' || urlSearch) && (
+              <button type="button" className="admin-filter-reset" onClick={() => handleResetFilters()}>
                 Xóa lọc
               </button>
             )}

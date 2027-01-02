@@ -10,6 +10,21 @@ import './UsersPage.css';
 
 const loginLabels = { email: 'Email', google: 'Google', facebook: 'Facebook' };
 
+// Laravel lưu UTC; ngày đăng ký hiển thị dd/mm/yyyy theo giờ Việt Nam (UTC+7).
+const vietnamDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+function formatRegisterDate(value) {
+  if (!value) return '—';
+  const stamp = String(value).replace(' ', 'T');
+  const date = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(stamp) ? stamp : `${stamp}Z`);
+  return Number.isNaN(date.getTime()) ? String(value) : vietnamDate.format(date);
+}
+
 function errorMessage(error, fallback) {
   if (!error.response) return 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.';
   if (error.response.status >= 500) return fallback;
@@ -123,46 +138,65 @@ export default function UsersPage() {
           <table className="admin-data-table users-table" aria-label="Danh sách người dùng">
             <thead>
               <tr>
-                <th scope="col">Họ tên</th>
-                <th scope="col">Email</th>
-                <th scope="col">SĐT</th>
-                <th scope="col">Vai trò</th>
-                <th scope="col">Đăng nhập bằng</th>
-                <th scope="col">Xác thực email</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col" className="admin-data-table__actions">Thao tác</th>
+                <th scope="col" className="users-col--user">Người dùng</th>
+                <th scope="col" className="users-col--phone">SĐT</th>
+                <th scope="col" className="users-col--role">Vai trò</th>
+                <th scope="col" className="users-col--login">Đăng nhập bằng</th>
+                <th scope="col" className="users-col--verify">Xác thực email</th>
+                <th scope="col" className="users-col--date">Ngày đăng ký</th>
+                <th scope="col" className="users-col--orders users-col--center">Số đơn</th>
+                <th scope="col" className="users-col--status users-col--center">Trạng thái</th>
+                <th scope="col" className="users-col--actions users-col--center">Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {users.map(user => (
-                <tr key={user.id}>
-                  <td data-label="Họ tên"><strong>{user.name}</strong></td>
-                  <td data-label="Email">{user.email}</td>
-                  <td data-label="SĐT">{user.phone || '—'}</td>
-                  <td data-label="Vai trò">
-                    {user.role === 'admin' ? 'Quản trị viên' : user.is_guest ? 'Khách vãng lai' : 'Khách hàng'}
-                  </td>
-                  <td data-label="Đăng nhập bằng">
-                    {user.is_guest ? '—' : user.login_methods.map(method => loginLabels[method]).filter(Boolean).join(', ') || '—'}
-                  </td>
-                  <td data-label="Xác thực email">{user.email_verified ? 'Đã xác thực' : 'Chưa xác thực'}</td>
-                  <td data-label="Trạng thái">
-                    <span className={`users-status${user.is_locked ? ' users-status--locked' : ''}`}>
-                      {user.is_locked ? 'Đã khóa' : 'Hoạt động'}
-                    </span>
-                  </td>
-                  <td className="admin-data-table__actions">
-                    {user.role === 'user' && !user.is_guest && (
-                      <button type="button" className="admin-btn admin-btn--secondary"
-                        aria-label={`${user.is_locked ? 'Mở khóa' : 'Khóa'} tài khoản ${user.email}`}
-                        disabled={busy || saving}
-                        onClick={() => { setSaveError(''); setTarget(user); }}>
-                        {user.is_locked ? 'Mở khóa' : 'Khóa'}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {users.map(user => {
+                const loginText = user.is_guest
+                  ? '—'
+                  : user.login_methods.map(method => loginLabels[method]).filter(Boolean).join(', ') || '—';
+
+                return (
+                  <tr key={user.id}>
+                    <td className="users-col--user">
+                      <div className="users-cell__name" title={user.name}>{user.name}</div>
+                      <div className="users-cell__email" title={user.email}>{user.email}</div>
+                    </td>
+                    <td className="users-col--phone users-cell--tabular" title={user.phone || undefined}>
+                      {user.phone || '—'}
+                    </td>
+                    <td className="users-col--role">
+                      {user.role === 'admin' ? 'Quản trị viên' : user.is_guest ? 'Khách vãng lai' : 'Khách hàng'}
+                    </td>
+                    <td className="users-col--login" title={loginText !== '—' ? loginText : undefined}>
+                      {loginText}
+                    </td>
+                    <td className="users-col--verify">
+                      {user.email_verified ? 'Đã xác thực' : 'Chưa xác thực'}
+                    </td>
+                    <td className="users-col--date users-cell--tabular">
+                      {formatRegisterDate(user.created_at)}
+                    </td>
+                    <td className="users-col--orders users-col--center users-cell--tabular">
+                      {user.orders_count}
+                    </td>
+                    <td className="users-col--status users-col--center">
+                      <span className={`users-status${user.is_locked ? ' users-status--locked' : ''}`}>
+                        {user.is_locked ? 'Đã khóa' : 'Hoạt động'}
+                      </span>
+                    </td>
+                    <td className="users-col--actions users-col--center">
+                      {user.role === 'user' && !user.is_guest && (
+                        <button type="button" className="admin-btn admin-btn--secondary users-action-btn"
+                          aria-label={`${user.is_locked ? 'Mở khóa' : 'Khóa'} tài khoản ${user.email}`}
+                          disabled={busy || saving}
+                          onClick={() => { setSaveError(''); setTarget(user); }}>
+                          {user.is_locked ? 'Mở khóa' : 'Khóa'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
