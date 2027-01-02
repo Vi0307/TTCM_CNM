@@ -112,6 +112,7 @@ class AdminDashboardTest extends TestCase
         // Đúng 92 ngày (2026-10-01 -> 2026-12-31 = 31 + 30 + 31 = 92 ngày) -> 200 OK
         $this->getJson('/api/admin/dashboard?from=2026-10-01&to=2026-12-31')
             ->assertOk()
+            ->assertJsonCount(92, 'orders_series')
             ->assertJsonCount(92, 'revenue_series');
 
         // 93 ngày (2026-10-01 -> 2027-01-01) -> 422 chặn và gợi ý sang trang Báo cáo
@@ -311,6 +312,7 @@ class AdminDashboardTest extends TestCase
         $this->assertSame('Giant Talon 2', $dash['top_products'][1]['product_name']);
         $this->assertSame(2, $dash['top_products'][1]['quantity_sold']);
         $this->assertSame('/storage/products/talon-2-first.jpg', $dash['top_products'][1]['image_url']);
+        $this->assertSame(5, $dash['sales_by_category'][0]['quantity_sold']);
     }
 
     public function test_khong_tu_doi_ngay_trong_thanh_ky_mac_dinh(): void
@@ -343,14 +345,59 @@ class AdminDashboardTest extends TestCase
             ->assertJsonPath('revenue_by_method.stripe.orders_count', 0);
     }
 
+    public function test_cot_don_theo_ngay_va_so_sanh_hai_ky_lien_tiep_theo_gio_viet_nam(): void
+    {
+        $this->actingAs($this->admin, 'sanctum');
+        $order = fn (string $date, string $status = 'completed', int $total = 100000) =>
+            $this->createOrder($this->admin->id, 'cod', $status, $total, $date);
+
+        // Kỳ trước 29–31/12, kỳ đang xem 01–03/01. Các mốc lưu trong database là UTC.
+        $old = $order('2026-12-28 16:59:59');
+        $this->createPayment($old, 'paid', '2026-12-28 16:59:59');
+        $previous = $order('2026-12-28 17:00:00');
+        $this->createPayment($previous, 'paid', '2026-12-31 16:59:59');
+        $this->createPayment($previous, 'paid', '2026-12-31 17:00:00');
+        $refund = $order('2026-12-31 16:59:59');
+        $this->createPayment($refund, 'paid', '2026-12-31 16:59:59');
+        $this->createPayment($refund, 'refunded', null);
+        $first = $order('2026-12-31 17:00:00', 'completed', 75645);
+        $this->createPayment($first, 'paid', '2026-12-31 17:00:00');
+        $cancelled = $order('2027-01-01 10:00:00', 'cancelled');
+        $this->createPayment($cancelled, 'paid', '2027-01-01 10:00:00');
+        $order('2027-01-03 16:59:59', 'pending');
+        $order('2027-01-03 17:00:00');
+
+        $dash = $this->getJson('/api/admin/dashboard?from=2027-01-01&to=2027-01-03')->assertOk()
+            ->assertJsonPath('previous_period.from', '2026-12-29')
+            ->assertJsonPath('previous_period.to', '2026-12-31')
+            ->assertJsonPath('previous_period.orders', 2)
+            ->assertJsonPath('previous_period.revenue', 100000)
+            ->assertJsonPath('previous_period.orders_change_pct', 50)
+            ->assertJsonPath('previous_period.revenue_change_pct', -24.4)
+            ->assertJsonPath('kpis.orders_in_period', 3)->json();
+        $this->assertSame([
+            ['day' => '2027-01-01', 'active' => 1, 'cancelled' => 1],
+            ['day' => '2027-01-02', 'active' => 0, 'cancelled' => 0],
+            ['day' => '2027-01-03', 'active' => 1, 'cancelled' => 0],
+        ], $dash['orders_series']);
+        $this->assertSame($dash['kpis']['orders_in_period'],
+            array_sum(array_column($dash['orders_series'], 'active')) +
+            array_sum(array_column($dash['orders_series'], 'cancelled')));
+
+        $this->getJson('/api/admin/dashboard?from=2026-12-28&to=2026-12-28')->assertOk()
+            ->assertJsonStructure(['previous_period' => ['orders_change_pct', 'revenue_change_pct']])
+            ->assertJsonPath('previous_period.orders_change_pct', null)
+            ->assertJsonPath('previous_period.revenue_change_pct', null);
+    }
+
     public function test_top_nam_gop_phan_loai_giu_lich_su_hang_da_xoa_va_loc_ton_kho(): void
     {
         $this->actingAs($this->admin, 'sanctum');
-        $cat = DB::table('categories')->insertGetId(['name' => 'TEST-Xe', 'slug' => 'test-xe']);
         $brand = DB::table('brands')->insertGetId(['name' => 'TEST-Hãng', 'slug' => 'test-hang']);
         $order = $this->createOrder($this->admin->id, 'cod', 'confirmed', 500000, '2027-01-02 01:00:00');
         $products = [];
         foreach ([4, 7, 6, 5, 4, 4, 1] as $i => $qty) {
+            $cat = DB::table('categories')->insertGetId(['name' => "TEST-Nhóm $i", 'slug' => "test-nhom-$i"]);
             $products[$i] = DB::table('products')->insertGetId([
                 'name' => "TEST-Xe $i", 'slug' => "test-$i", 'price' => 10000,
                 'category_id' => $cat, 'brand_id' => $brand,
@@ -367,6 +414,13 @@ class AdminDashboardTest extends TestCase
                 ]);
             }
         }
+        // Dòng của đơn hủy và đơn ngoài kỳ không được cộng vào nhóm bán chạy.
+        foreach (['cancelled' => '2027-01-02 03:00:00', 'pending' => '2027-01-02 17:00:00'] as $status => $at) {
+            DB::table('order_items')->insert([
+                'order_id' => $this->createOrder($this->admin->id, 'cod', $status, 990000, $at),
+                'product_variant_id' => $variant, 'quantity' => 99, 'price' => 10000, 'product_name' => 'TEST-Loại',
+            ]);
+        }
         $response = $this->getJson('/api/admin/dashboard?from=2027-01-02&to=2027-01-02')->assertOk()
             ->assertJsonPath('top_products.0.quantity_sold', 8)
             ->assertJsonPath('top_products.1.is_deleted', true)
@@ -374,6 +428,11 @@ class AdminDashboardTest extends TestCase
             ->assertJsonPath('kpis.stock_alerts_current.low_stock_count', 7)
             ->assertJsonCount(5, 'low_stock_variants')
             ->assertJsonPath('low_stock_variants.1.is_active', false);
+        $groups = $response->json('sales_by_category');
+        $this->assertSame([8, 7, 6, 5, 4, 5], array_column($groups, 'quantity_sold'));
+        $this->assertSame('TEST-Nhóm 1', $groups[1]['name']);
+        $this->assertSame('Khác', $groups[5]['name']);
+        $this->assertSame(35, array_sum(array_column($groups, 'quantity_sold')));
         $this->assertSame(
             [$products[0], $products[1], $products[2], $products[3], $products[5]],
             array_column($response->json('top_products'), 'product_id')
@@ -405,6 +464,8 @@ class AdminDashboardTest extends TestCase
             ->assertJsonPath('orders_by_status.pending', 0)
             ->assertJsonPath('orders_by_status.completed', 0)
             ->assertJsonCount(5, 'revenue_series')
+            ->assertJsonCount(0, 'sales_by_category')
+            ->assertJsonCount(5, 'orders_series')
             ->assertJsonCount(0, 'top_products')
             ->assertJsonCount(0, 'low_stock_variants')
             ->assertJsonCount(0, 'latest_pending_orders');

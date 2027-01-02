@@ -77,6 +77,7 @@ class DashboardController extends Controller
 
         $fromUtc = $fromDate->utc();
         $untilUtc = $toDate->addDay()->utc();
+        $previousStart = $fromDate->subDays($rangeDays);
 
         // 1. Doanh thu trong kỳ, biểu đồ theo ngày và tỷ trọng COD / Stripe (khớp ReportController tab revenue).
         $paidSubquery = DB::table('payments')
@@ -94,12 +95,14 @@ class DashboardController extends Controller
                     ->from('payments as refund')
                     ->whereColumn('refund.order_id', 'o.id')
                     ->where('refund.status', 'refunded');
-            })
-            ->whereRaw('r.collected_at >= ? AND r.collected_at < ?', [$fromUtc, $untilUtc]);
+            });
 
-        $localDayExpr = DB::getDriverName() === 'sqlite'
-            ? "date(r.collected_at, '+7 hours')"
-            : "CAST(r.collected_at + INTERVAL '7 hours' AS DATE)";
+        $previousRevenue = (float) (clone $revenueBase)
+            ->whereRaw('r.collected_at >= ? AND r.collected_at < ?', [$previousStart->utc(), $fromUtc])
+            ->sum('o.total');
+        $revenueBase->whereRaw('r.collected_at >= ? AND r.collected_at < ?', [$fromUtc, $untilUtc]);
+
+        $localDayExpr = $this->vietnamDay('r.collected_at');
 
         $rawSeries = (clone $revenueBase)
             ->selectRaw("$localDayExpr as day, SUM(o.total) as amount, COUNT(*) as orders_count")
@@ -146,20 +149,31 @@ class DashboardController extends Controller
         ];
 
         // 2. Số đơn và phân bổ theo trạng thái trong kỳ (theo ngày đặt, khớp ReportController tab orders).
-        $rawStatusCounts = DB::table('orders')
+        $orderDay = $this->vietnamDay('created_at');
+        $dailyCounts = DB::table('orders')
             ->whereRaw('created_at >= ? AND created_at < ?', [$fromUtc, $untilUtc])
             ->select('status')
-            ->selectRaw('COUNT(*) as count')
-            ->groupBy('status')
-            ->pluck('count', 'status');
+            ->selectRaw("$orderDay as day, COUNT(*) as count")
+            ->groupByRaw("$orderDay, status")
+            ->get();
 
-        $ordersByStatus = [];
-        $ordersInPeriod = 0;
-        foreach (self::ORDER_STATUSES as $statusKey) {
-            $count = (int) ($rawStatusCounts[$statusKey] ?? 0);
-            $ordersByStatus[$statusKey] = $count;
-            $ordersInPeriod += $count;
+        // Cột đơn và thẻ tổng dùng chung một lần đếm. Mượn trục ngày đã bù ngày trống của doanh thu.
+        $ordersByStatus = array_fill_keys(self::ORDER_STATUSES, 0);
+        $ordersSeries = [];
+        foreach ($revenueSeries as $point) {
+            $day = $point['day'];
+            $ordersSeries[$day] = ['day' => $day, 'active' => 0, 'cancelled' => 0];
         }
+        foreach ($dailyCounts as $row) {
+            $count = (int) $row->count;
+            $ordersByStatus[$row->status] += $count;
+            $segment = $row->status === 'cancelled' ? 'cancelled' : 'active';
+            $ordersSeries[$row->day][$segment] += $count;
+        }
+        $ordersInPeriod = array_sum($ordersByStatus);
+        $previousOrders = DB::table('orders')
+            ->whereRaw('created_at >= ? AND created_at < ?', [$previousStart->utc(), $fromUtc])
+            ->count();
 
         // 3. Đơn chờ xác nhận hiện tại và 5 đơn chờ mới nhất (không lọc theo kỳ).
         $pendingOrdersCurrent = (int) DB::table('orders')
@@ -239,13 +253,31 @@ class DashboardController extends Controller
             ->all();
 
         // 6. Top 5 sản phẩm bán chạy trong kỳ (đơn đặt trong kỳ, trừ đơn đã hủy).
-        $rawTopProducts = DB::table('order_items as oi')
+        $soldItems = DB::table('order_items as oi')
             ->join('orders as o', 'o.id', '=', 'oi.order_id')
             ->leftJoin('product_variants as pv', 'pv.id', '=', 'oi.product_variant_id')
             ->leftJoin('products as p', 'p.id', '=', 'pv.product_id')
             ->leftJoin('categories as c', 'c.id', '=', 'p.category_id')
             ->whereRaw('o.created_at >= ? AND o.created_at < ?', [$fromUtc, $untilUtc])
-            ->where('o.status', '!=', 'cancelled')
+            ->where('o.status', '!=', 'cancelled');
+
+        // Nhóm trên tất cả dòng đã bán, trước khi giới hạn Top 5 sản phẩm.
+        $categories = (clone $soldItems)
+            ->select('c.name')
+            ->selectRaw('SUM(oi.quantity) as quantity_sold')
+            ->groupBy('c.id', 'c.name')
+            ->orderByDesc('quantity_sold')
+            ->orderBy('c.id')
+            ->get();
+        $salesByCategory = $categories->take(5)->map(fn ($row) => [
+            'name' => $row->name ?? 'Chưa phân loại',
+            'quantity_sold' => (int) $row->quantity_sold,
+        ])->all();
+        if ($categories->count() > 5) {
+            $salesByCategory[] = ['name' => 'Khác', 'quantity_sold' => (int) $categories->skip(5)->sum('quantity_sold')];
+        }
+
+        $rawTopProducts = $soldItems
             ->select([
                 'p.id as product_id',
                 'p.name as current_product_name',
@@ -291,6 +323,14 @@ class DashboardController extends Controller
                 'to' => $toDate->format('Y-m-d'),
                 'timezone' => self::TIMEZONE,
             ],
+            'previous_period' => [
+                'from' => $previousStart->format('Y-m-d'),
+                'to' => $fromDate->subDay()->format('Y-m-d'),
+                'revenue' => $previousRevenue,
+                'orders' => $previousOrders,
+                'revenue_change_pct' => $this->changePercent($revenueTotal, $previousRevenue),
+                'orders_change_pct' => $this->changePercent($ordersInPeriod, $previousOrders),
+            ],
             'generated_at' => CarbonImmutable::now('UTC')->toIso8601String(),
             'kpis' => [
                 'revenue' => [
@@ -310,11 +350,26 @@ class DashboardController extends Controller
             ],
             'revenue_series' => $revenueSeries,
             'revenue_by_method' => $revenueByMethod,
+            'orders_series' => array_values($ordersSeries),
+            'sales_by_category' => $salesByCategory,
             'orders_by_status' => $ordersByStatus,
             'top_products' => $topProducts,
             'low_stock_variants' => $lowStockVariants,
             'latest_pending_orders' => $latestPendingOrders,
         ]);
+    }
+
+    private function changePercent(float $current, float $previous): ?float
+    {
+        return $previous > 0 ? round(($current - $previous) * 100 / $previous, 1) : null;
+    }
+
+    // Chỉ dùng các tên cột cố định trong controller, không lấy tên cột từ request.
+    private function vietnamDay(string $column): string
+    {
+        return DB::getDriverName() === 'sqlite'
+            ? "date($column, '+7 hours')"
+            : "CAST($column + INTERVAL '7 hours' AS DATE)";
     }
 
     /**
