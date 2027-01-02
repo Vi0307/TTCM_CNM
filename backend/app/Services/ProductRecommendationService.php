@@ -14,12 +14,12 @@ class ProductRecommendationService
     {
         $text = mb_strtolower(trim($message));
 
-        // Policy questions stay on the existing document RAG path, even if they mention a bike.
-        if (preg_match('/bảo hành|đổi\s*trả|đổi\s*hàng|hoàn tiền|giao hàng|thanh toán|đơn hàng|hủy đơn|chính sách/iu', $text)) {
+        // Policy/service questions stay on document RAG even if they mention a bike.
+        if (preg_match('/bảo hành|đổi\s*trả|đổi\s*hàng|hoàn tiền|giao hàng|vận chuyển|thanh toán|đơn hàng|hủy đơn|chính sách|bảo dưỡng|căn chỉnh|sửa chữa|hotline|liên hệ|địa chỉ/iu', $text)) {
             return false;
         }
 
-        if (preg_match('/xe đạp|\bxe\b|phụ kiện|phụ tùng|chọn xe|chọn size|chiều cao|ngân sách|tư vấn|tầm giá|mẫu xe|mẫu nào/iu', $text)) {
+        if (preg_match('/xe đạp|\bxe\b|phụ kiện|phụ tùng|bộ khung|khung xe|bộ phanh|phanh dầu|phanh đĩa|phanh chữ u|phanh má|bộ truyền động|truyền động|groupset|ghi đông|chọn xe|chọn size|chiều cao|ngân sách|tư vấn|tầm giá|mẫu xe|mẫu nào/iu', $text)) {
             return true;
         }
 
@@ -42,7 +42,9 @@ class ProductRecommendationService
             ->where('is_active', true)
             ->whereHas('category', function ($query) use ($constraints) {
                 $query->where('is_active', true);
-                if ($constraints['type'] !== null) {
+                if ($constraints['category_slug'] !== null) {
+                    $query->where('slug', $constraints['category_slug']);
+                } elseif ($constraints['type'] !== null) {
                     $query->where('type', $constraints['type']);
                 }
             })
@@ -205,8 +207,13 @@ class ProductRecommendationService
         }
 
         $height = $this->extractHeight($text);
+        $categorySlug = $this->extractCategorySlug($text);
         $type = null;
-        if (preg_match('/phụ kiện|phụ tùng|đèn xe|mũ bảo hiểm|khóa xe/iu', $text)) {
+        if ($categorySlug !== null) {
+            $type = in_array($categorySlug, ['bo-khung', 'bo-phanh', 'bo-truyen-dong', 'ghi-dong'], true)
+                ? 'accessory'
+                : 'bicycle';
+        } elseif (preg_match('/phụ kiện|phụ tùng|bộ khung|khung xe|bộ phanh|phanh dầu|phanh đĩa|phanh chữ u|phanh má|bộ truyền động|truyền động|groupset|ghi đông|đèn xe|mũ bảo hiểm|khóa xe/iu', $text)) {
             $type = 'accessory';
         } elseif (preg_match('/(?:^|[^\p{L}\p{N}])xe(?:[^\p{L}\p{N}]|$)|xe đạp|xe địa hình|xe đua|xe đường phố|xe gấp|chọn xe/iu', $text)) {
             $type = 'bicycle';
@@ -217,7 +224,30 @@ class ProductRecommendationService
             'max_price' => $maxPrice,
             'height' => $height,
             'type' => $type,
+            'category_slug' => $categorySlug,
         ];
+    }
+
+    private function extractCategorySlug(string $text): ?string
+    {
+        $map = [
+            'bo-khung' => '/bộ khung|khung sườn|khung carbon/iu',
+            'bo-phanh' => '/bộ phanh|phanh dầu|phanh đĩa|phanh chữ u|phanh má/iu',
+            'bo-truyen-dong' => '/bộ truyền động|truyền động|groupset/iu',
+            'ghi-dong' => '/ghi đông|tay lái/iu',
+            'xe-dap-dia-hinh' => '/xe(?:\s+đạp)?\s+địa hình|\bmtb\b/iu',
+            'xe-dap-dua' => '/xe(?:\s+đạp)?\s+đua|\broad\b/iu',
+            'xe-dap-duong-pho' => '/xe(?:\s+đạp)?\s+(?:đường\s+)?phố|touring|city/iu',
+            'xe-dap-gap' => '/xe(?:\s+đạp)?\s+gấp|folding/iu',
+        ];
+
+        foreach ($map as $slug => $pattern) {
+            if (preg_match($pattern, $text)) {
+                return $slug;
+            }
+        }
+
+        return null;
     }
 
     private function extractHeight(string $text): ?int
