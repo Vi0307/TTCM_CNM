@@ -8,7 +8,7 @@ use RuntimeException;
 
 class PolicyRagService
 {
-    public function answer(string $question): array
+    public function answer(string $question, string $historyText = ''): array
     {
         $key = config('services.gemini.api_key');
         if (!$key) {
@@ -22,7 +22,8 @@ class PolicyRagService
         }
 
         $context = collect($sources)->map(fn ($source, $index) => "[Nguồn ".($index + 1)." | {$source['filename']} | chunk {$source['chunk_index']}]\n{$source['content']}")->implode("\n\n");
-        $prompt = "Bạn là trợ lý chính sách của cửa hàng. Chỉ trả lời dựa trên NGỮ CẢNH bên dưới. Nếu ngữ cảnh không nêu câu trả lời, trả lời chính xác: Tài liệu cửa hàng chưa đề cập thông tin này. Không suy đoán hoặc dùng kiến thức bên ngoài. Trả lời bằng tiếng Việt, ngắn gọn.\n\nNGỮ CẢNH:\n{$context}\n\nCÂU HỎI: {$question}";
+        $historySection = $historyText !== '' ? "\n\nLỊCH SỬ HỘI THOẠI GẦN ĐÂY:\n{$historyText}" : '';
+        $prompt = "Bạn là trợ lý chính sách của cửa hàng. Chỉ trả lời dựa trên NGỮ CẢNH bên dưới. Nếu ngữ cảnh không nêu câu trả lời, trả lời chính xác: Tài liệu cửa hàng chưa đề cập thông tin này. Không suy đoán hoặc dùng kiến thức bên ngoài. Trả lời bằng tiếng Việt, ngắn gọn.\n\nNGỮ CẢNH:\n{$context}{$historySection}\n\nCÂU HỎI HIỆN TẠI: {$question}";
 
         try {
             $response = Http::timeout(25)->post('https://generativelanguage.googleapis.com/v1beta/models/'.config('services.gemini.chat_model').':generateContent?key='.urlencode($key), [
