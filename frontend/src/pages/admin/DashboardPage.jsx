@@ -13,22 +13,14 @@ import {
   formatOrderDateTime,
   formatOrderVnd,
   getPaymentMethodLabel,
-  ORDER_STATUS_META,
   parseOrderApiError,
 } from '../../components/admin/orderHelpers.js';
+import DashboardCharts, { share } from './DashboardCharts.jsx';
 import './DashboardPage.css';
 
 const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
 const MAX_RANGE_DAYS = 92;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-const ORDER_STATUS_KEYS = [
-  'pending',
-  'confirmed',
-  'shipping',
-  'completed',
-  'cancelled',
-];
 
 const localDayFormatter = new Intl.DateTimeFormat('sv-SE', {
   timeZone: VN_TIMEZONE,
@@ -61,54 +53,16 @@ function formatDayFull(iso) {
   return `${d}/${m}/${y}`;
 }
 
-function formatDayShort(iso) {
-  if (!iso || !ISO_DATE_RE.test(iso)) return '';
-  const [, m, d] = iso.split('-');
-  return `${d}/${m}`;
-}
-
-function formatAxisTick(amount) {
-  const n = Number(amount || 0);
-  if (n >= 1000000) {
-    const tr = n / 1000000;
-    return `${Number(tr.toFixed(1)).toLocaleString('vi-VN')}tr ₫`;
-  }
-  if (n >= 1000) {
-    return `${Math.round(n / 1000)}k ₫`;
-  }
-  return formatOrderVnd(Math.round(n));
-}
-
-function niceMax(rawMax) {
-  if (!rawMax || rawMax <= 0) return 10000000;
-  const exp = Math.pow(10, Math.floor(Math.log10(rawMax)));
-  const frac = rawMax / exp;
-  let niceFrac = 10;
-  if (frac <= 1.2) niceFrac = 1.2;
-  else if (frac <= 1.5) niceFrac = 1.5;
-  else if (frac <= 2) niceFrac = 2;
-  else if (frac <= 2.5) niceFrac = 2.5;
-  else if (frac <= 3) niceFrac = 3;
-  else if (frac <= 4) niceFrac = 4;
-  else if (frac <= 5) niceFrac = 5;
-  else if (frac <= 6) niceFrac = 6;
-  else if (frac <= 8) niceFrac = 8;
-  return niceFrac * exp;
-}
-
-function shouldShowXLabel(index, total) {
-  if (total <= 7) return true;
-  if (total <= 15) return index === 0 || index === total - 1 || index % 2 === 0;
-  if (total <= 35) {
-    if (index === 0 || index === total - 1) return true;
-    if (total - 1 - index <= 2) return false;
-    return index % 5 === 0;
-  }
-  // Khoảng dài (36–92 ngày): giữ khoảng 6 mốc đều nhau kèm ngày đầu/cuối, không đè chữ
-  if (index === 0 || index === total - 1) return true;
-  const step = Math.ceil(total / 5);
-  if (total - 1 - index < Math.ceil(step / 2)) return false;
-  return index % step === 0;
+function PeriodChange({ previous, percent }) {
+  if (percent == null) return <span className="dash-change">Chưa có dữ liệu kỳ trước</span>;
+  const direction = percent > 0 ? 'up' : percent < 0 ? 'down' : 'same';
+  const label = percent > 0 ? '↑ Tăng' : percent < 0 ? '↓ Giảm' : 'Không đổi';
+  return (
+    <span className={`dash-change dash-change--${direction}`}
+      title={`${formatDayFull(previous.from)} – ${formatDayFull(previous.to)}`}>
+      {label} {Math.abs(percent).toLocaleString('vi-VN')}% so với kỳ trước
+    </span>
+  );
 }
 
 function isAbortError(error) {
@@ -185,49 +139,20 @@ function DashboardSkeleton() {
         ))}
       </div>
 
-      <div className="dash-row-analytics">
-        <section className="dash-card">
-          <div className="dash-card__header">
-            <div className="dash-card__title-group">
-              <span className="dash-skel" style={{ width: 180, height: 18 }} />
-              <span className="dash-skel" style={{ width: 240, height: 13, marginTop: 6 }} />
-            </div>
-          </div>
-          <div className="dash-card__body">
-            <span className="dash-skel" style={{ width: '100%', height: 28, marginBottom: 12 }} />
-            <div className="dash-skel-chart-bars">
-              {[55, 75, 30, 60, 92, 70, 48].map((h, i) => (
-                <span key={i} className="dash-skel" style={{ height: `${h}%` }} />
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <div className="dash-side-stack">
-          <section className="dash-card">
-            <div className="dash-card__header">
-              <span className="dash-skel" style={{ width: 170, height: 18 }} />
-            </div>
-            <div className="dash-card__body">
-              <span className="dash-skel" style={{ width: '100%', height: 12, marginBottom: 14 }} />
-              <div className="dash-method-list">
-                <span className="dash-skel" style={{ height: 72 }} />
-                <span className="dash-skel" style={{ height: 72 }} />
+      {[2, 3].map((count) => (
+        <div key={count} className={count === 2 ? 'dash-row-analytics' : 'dash-row-breakdown'}>
+          {Array.from({ length: count }, (_, i) => (
+            <section key={i} className="dash-card">
+              <div className="dash-card__header">
+                <span className="dash-skel" style={{ width: 180, height: 18 }} />
               </div>
-            </div>
-          </section>
-          <section className="dash-card">
-            <div className="dash-card__header">
-              <span className="dash-skel" style={{ width: 150, height: 18 }} />
-            </div>
-            <div className="dash-card__body" style={{ gap: 14 }}>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <span key={i} className="dash-skel" style={{ width: '100%', height: 22 }} />
-              ))}
-            </div>
-          </section>
+              <div className="dash-card__body">
+                <span className="dash-skel" style={{ height: 270 }} />
+              </div>
+            </section>
+          ))}
         </div>
-      </div>
+      ))}
 
       <div className="dash-row-lists">
         {[0, 1].map((col) => (
@@ -263,214 +188,6 @@ function DashboardSkeleton() {
         </div>
       </section>
     </div>
-  );
-}
-
-function RevenueChartCard({ period, revenueTotal, series }) {
-  const navigate = useNavigate();
-  const [hoveredIdx, setHoveredIdx] = useState(null);
-  const query = `from=${period.from}&to=${period.to}`;
-  const hasAnyRevenue = series.some((item) => Number(item.amount) > 0);
-  const n = series.length;
-  const activeItem = hoveredIdx !== null && hoveredIdx < n ? series[hoveredIdx] : null;
-
-  if (n === 0 || !hasAnyRevenue) {
-    return (
-      <section className="dash-card">
-        <div className="dash-card__header">
-          <div className="dash-card__title-group">
-            <h2 className="dash-card__title">Doanh thu theo ngày</h2>
-            <p className="dash-card__desc">
-              Theo ngày thu tiền đầu tiên, trừ đơn hủy và hoàn tiền.
-            </p>
-          </div>
-          <Link className="dash-card__link" to={`/admin/reports?tab=revenue&${query}`}>
-            Xem báo cáo →
-          </Link>
-        </div>
-        <div className="dash-card__body">
-          <div className="dash-empty">
-            <p className="dash-empty__title">Chưa có doanh thu trong kỳ này</p>
-            <p className="dash-empty__desc">
-              Chưa có đơn hàng nào được ghi nhận thanh toán thành công trong khoảng{' '}
-              {formatDayFull(period.from)} – {formatDayFull(period.to)}.
-            </p>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
-  const isSingle = n === 1;
-  const isDense = n > 14 && n <= 45;
-  const isUltra = n > 45;
-  const rawMax = Math.max(...series.map((d) => Number(d.amount || 0)));
-  const yMax = niceMax(rawMax);
-  const yTicks = [yMax, yMax * 0.6667, yMax * 0.3333, 0];
-  const gapPx = isUltra ? 1 : isDense ? 3 : n > 10 ? 6 : 12;
-
-  return (
-    <section className="dash-card">
-      <div className="dash-card__header">
-        <div className="dash-card__title-group">
-          <h2 className="dash-card__title">Doanh thu theo ngày</h2>
-          <p className="dash-card__desc">
-            Theo ngày thu tiền đầu tiên · bấm cột để xem đơn ngày đó.
-          </p>
-        </div>
-        <Link className="dash-card__link" to={`/admin/reports?tab=revenue&${query}`}>
-          Xem báo cáo →
-        </Link>
-      </div>
-      <div className="dash-card__body">
-        <div className="dash-rev-chart">
-          <div className="dash-rev-chart__readout" aria-live="polite">
-            {activeItem ? (
-              <>
-                <span>
-                  Ngày <strong>{formatDayFull(activeItem.day)}</strong> ({activeItem.orders_count}{' '}
-                  đơn đã thu)
-                </span>
-                <strong className="dash-rev-chart__readout-val">
-                  {formatOrderVnd(activeItem.amount)}
-                </strong>
-              </>
-            ) : (
-              <>
-                <span>Rê chuột hoặc chạm vào một cột để xem chi tiết ngày</span>
-                <strong>Tổng: {formatOrderVnd(revenueTotal)}</strong>
-              </>
-            )}
-          </div>
-
-          <div className="dash-rev-chart__stage">
-            <div className="dash-rev-chart__yaxis" aria-hidden="true">
-              {yTicks.map((val, idx) => (
-                <span key={idx}>{formatAxisTick(val)}</span>
-              ))}
-            </div>
-
-            <div className="dash-rev-chart__plot-wrap">
-              <div className="dash-rev-chart__plot">
-                <div className="dash-rev-chart__gridlines" aria-hidden="true">
-                  <div className="dash-rev-chart__gridline" />
-                  <div className="dash-rev-chart__gridline" />
-                  <div className="dash-rev-chart__gridline" />
-                  <div className="dash-rev-chart__gridline" />
-                </div>
-
-                <div
-                  className={`dash-rev-chart__bars ${
-                    isSingle
-                      ? 'dash-rev-chart__bars--single'
-                      : isUltra
-                        ? 'dash-rev-chart__bars--ultra'
-                        : isDense
-                          ? 'dash-rev-chart__bars--dense'
-                          : ''
-                  }`}
-                  style={
-                    isSingle
-                      ? undefined
-                      : {
-                          gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-                          gap: `${gapPx}px`,
-                        }
-                  }
-                  role="group"
-                  aria-label="Biểu đồ cột doanh thu theo ngày"
-                  onMouseLeave={() => setHoveredIdx(null)}
-                >
-                  {series.map((item, idx) => {
-                    const amount = Number(item.amount || 0);
-                    const isZero = amount <= 0;
-                    const pct = isZero ? 0 : Math.max(3, (amount / yMax) * 100);
-                    const tipAlign =
-                      idx <= 1 && n > 3
-                        ? 'dash-bar-slot--tip-left'
-                        : idx >= n - 2 && n > 3
-                          ? 'dash-bar-slot--tip-right'
-                          : '';
-
-                    return (
-                      <button
-                        key={item.day}
-                        type="button"
-                        className={`dash-bar-slot ${isZero ? 'dash-bar-slot--zero' : ''} ${tipAlign} ${
-                          hoveredIdx === idx ? 'dash-bar-slot--active' : ''
-                        }`}
-                        aria-label={`Ngày ${formatDayFull(item.day)}: ${formatOrderVnd(amount)}`}
-                        onMouseEnter={() => setHoveredIdx(idx)}
-                        onFocus={() => setHoveredIdx(idx)}
-                        onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
-                        onClick={() =>
-                          navigate(`/admin/reports?tab=revenue&from=${item.day}&to=${item.day}`)
-                        }
-                      >
-                        <span className="dash-bar-tooltip" aria-hidden="true">
-                          <span className="dash-bar-tooltip__date">{formatDayFull(item.day)}</span>
-                          <span className="dash-bar-tooltip__amount">
-                            {formatOrderVnd(amount)}
-                          </span>
-                        </span>
-                        {isSingle && (
-                          <span className="dash-bar-slot__single-label">
-                            {formatOrderVnd(amount)}
-                          </span>
-                        )}
-                        <span className="dash-bar-slot__bar" style={{ height: `${pct}%` }} />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div
-                className={`dash-rev-chart__xaxis ${
-                  isSingle ? 'dash-rev-chart__xaxis--single' : ''
-                }`}
-                style={
-                  isSingle
-                    ? undefined
-                    : {
-                        gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-                        gap: `${gapPx}px`,
-                      }
-                }
-                aria-hidden="true"
-              >
-                {series.map((item, idx) => (
-                  <span key={item.day} className="dash-rev-chart__xlabel">
-                    <span className="dash-axis-wide">
-                      {isSingle ? formatDayFull(item.day) : shouldShowXLabel(idx, n) ? formatDayShort(item.day) : ''}
-                    </span>
-                    <span className="dash-axis-narrow">
-                      {isSingle ? formatDayFull(item.day)
-                        : idx === 0 || idx === Math.floor((n - 1) / 2) || idx === n - 1
-                          ? formatDayShort(item.day) : ''}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="dash-rev-chart__legend">
-            <div className="dash-rev-chart__legend-items">
-              <span className="dash-rev-chart__swatch">
-                <span className="dash-rev-chart__swatch-box" />
-                Ngày có doanh thu
-              </span>
-              <span className="dash-rev-chart__swatch">
-                <span className="dash-rev-chart__swatch-box dash-rev-chart__swatch-box--zero" />
-                Ngày {formatOrderVnd(0)}
-              </span>
-            </div>
-            <span>{n} ngày trong kỳ</span>
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -654,14 +371,7 @@ export default function DashboardPage() {
       ? '/admin/reports?tab=stock&status=out'
       : '/admin/reports?tab=stock&status=low';
 
-  const codAmount = Number(data?.revenue_by_method?.cod?.amount || 0);
-  const codOrders = Number(data?.revenue_by_method?.cod?.orders_count || 0);
-  const stripeAmount = Number(data?.revenue_by_method?.stripe?.amount || 0);
-  const stripeOrders = Number(data?.revenue_by_method?.stripe?.orders_count || 0);
-  const codPct = revenueTotal > 0 ? Math.round((codAmount / revenueTotal) * 100) : 0;
-  const stripePct = revenueTotal > 0 ? 100 - codPct : 0;
-
-  const ordersByStatus = data?.orders_by_status || {};
+  const soldTotal = data?.sales_by_category.reduce((sum, row) => sum + row.quantity_sold, 0) ?? 0;
   const topProducts = data?.top_products || [];
   const lowStockVariants = data?.low_stock_variants || [];
   const latestPendingOrders = data?.latest_pending_orders || [];
@@ -854,6 +564,7 @@ export default function DashboardPage() {
                 <span className="dash-kpi-card__scope">Theo kỳ</span>
               </div>
               <div className="dash-kpi-card__value">{formatOrderVnd(revenueTotal)}</div>
+              <PeriodChange previous={data.previous_period} percent={data.previous_period.revenue_change_pct} />
               <div className="dash-kpi-card__sub">
                 <span>{paidOrdersCount} đơn đã thu tiền</span>
                 <span className="dash-kpi-card__arrow" aria-hidden="true">
@@ -871,6 +582,7 @@ export default function DashboardPage() {
                 <span className="dash-kpi-card__scope">Theo kỳ</span>
               </div>
               <div className="dash-kpi-card__value">{ordersInPeriod}</div>
+              <PeriodChange previous={data.previous_period} percent={data.previous_period.orders_change_pct} />
               <div className="dash-kpi-card__sub">
                 <span>Tính theo ngày đặt</span>
                 <span className="dash-kpi-card__arrow" aria-hidden="true">
@@ -946,154 +658,9 @@ export default function DashboardPage() {
             </Link>
           </section>
 
-          {/* Hàng 2: Khối 3 (Biểu đồ doanh thu) + Khối 5 (COD vs Stripe) & Khối 4 (Đơn theo trạng thái) */}
-          <div className="dash-row-analytics">
-            <RevenueChartCard
-            key={periodQuery}
-              period={displayedPeriod}
-              revenueTotal={revenueTotal}
-              series={data.revenue_series || []}
-            />
+          <DashboardCharts key={periodQuery} data={data} query={periodQuery} soldTotal={soldTotal} />
 
-            <div className="dash-side-stack">
-              {/* Khối 5: Doanh thu COD so với Stripe */}
-              <section className="dash-card">
-                <div className="dash-card__header">
-                  <div className="dash-card__title-group">
-                    <h2 className="dash-card__title">Doanh thu COD so với Stripe</h2>
-                  </div>
-                  <Link
-                    className="dash-card__link"
-                    to={`/admin/reports?tab=revenue&${periodQuery}`}
-                  >
-                    Chi tiết →
-                  </Link>
-                  <Link className="dash-card__link" to={`/admin/reports?tab=payments&${periodQuery}`}>
-                    Xem giao dịch →
-                  </Link>
-                </div>
-                <div className="dash-card__body">
-                  <div className="dash-method-split">
-                    <div
-                      className="dash-method-bar"
-                      role="img"
-                      aria-label={`Tỷ trọng doanh thu: COD ${codPct}%, Stripe ${stripePct}%`}
-                    >
-                      {revenueTotal > 0 && codPct > 0 && (
-                        <span
-                          className="dash-method-bar__seg dash-method-bar__seg--cod"
-                          style={{ width: `${codPct}%` }}
-                        />
-                      )}
-                      {revenueTotal > 0 && stripePct > 0 && (
-                        <span
-                          className="dash-method-bar__seg dash-method-bar__seg--stripe"
-                          style={{ width: `${stripePct}%` }}
-                        />
-                      )}
-                    </div>
-
-                    <div className="dash-method-list">
-                      <Link
-                        className="dash-method-item"
-                        to={`/admin/reports?tab=revenue&${periodQuery}&method=cod`}
-                      >
-                        <div className="dash-method-item__top">
-                          <span className="dash-method-item__name">
-                            <span className="dash-method-dot dash-method-dot--cod" aria-hidden="true" />
-                            COD
-                          </span>
-                          <span className="dash-method-item__pct">{codPct}%</span>
-                        </div>
-                        <div className="dash-method-item__amount">{formatOrderVnd(codAmount)}</div>
-                        <div className="dash-method-item__sub">{codOrders} đơn đã thu</div>
-                      </Link>
-
-                      <Link
-                        className="dash-method-item"
-                        to={`/admin/reports?tab=revenue&${periodQuery}&method=stripe`}
-                      >
-                        <div className="dash-method-item__top">
-                          <span className="dash-method-item__name">
-                            <span
-                              className="dash-method-dot dash-method-dot--stripe"
-                              aria-hidden="true"
-                            />
-                            Stripe
-                          </span>
-                          <span className="dash-method-item__pct">{stripePct}%</span>
-                        </div>
-                        <div className="dash-method-item__amount">
-                          {formatOrderVnd(stripeAmount)}
-                        </div>
-                        <div className="dash-method-item__sub">{stripeOrders} đơn đã thu</div>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* Khối 4: Đơn theo trạng thái */}
-              <section className="dash-card">
-                <div className="dash-card__header">
-                  <div className="dash-card__title-group">
-                    <h2 className="dash-card__title">Đơn theo trạng thái</h2>
-                    <p className="dash-card__desc">{ordersInPeriod} đơn đặt trong kỳ</p>
-                  </div>
-                  <Link
-                    className="dash-card__link"
-                    to={`/admin/orders?${periodQuery}&status=all`}
-                  >
-                    Xem tất cả →
-                  </Link>
-                </div>
-                <div className="dash-card__body">
-                  {ordersInPeriod === 0 ? (
-                    <div className="dash-empty dash-empty--compact">
-                      <p className="dash-empty__title">Chưa có đơn hàng trong kỳ</p>
-                      <p className="dash-empty__desc">
-                        Khi có đơn đặt mới trong kỳ, tỷ lệ từng trạng thái sẽ hiển thị tại đây.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="dash-status-list">
-                      {ORDER_STATUS_KEYS.map((key) => {
-                        const count = Number(ordersByStatus[key] || 0);
-                        const pct = ordersInPeriod > 0 ? Math.round((count / ordersInPeriod) * 100) : 0;
-                        const label = ORDER_STATUS_META[key]?.label || key;
-                        return (
-                          <Link
-                            key={key}
-                            className="status-row"
-                            to={`/admin/orders?${periodQuery}&status=${key}`}
-                          >
-                            <span className="status-row__label">
-                              <span
-                                className={`status-row__dot status-row__dot--${key}`}
-                                aria-hidden="true"
-                              />
-                              <span>{label}</span>
-                            </span>
-                            <span className="status-row__nums">
-                              <strong>{count}</strong> · {pct}%
-                            </span>
-                            <span className="status-row__track" aria-hidden="true">
-                              <span
-                                className={`status-row__fill status-row__fill--${key}`}
-                                style={{ width: count > 0 ? `${Math.max(3, pct)}%` : '0%' }}
-                              />
-                            </span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </section>
-            </div>
-          </div>
-
-          {/* Hàng 3: Khối 6 (Top 5 sản phẩm bán chạy) & Khối 7 (Phân loại sắp hết hàng) */}
+          {/* Top 5 sản phẩm bán chạy và phân loại sắp hết hàng */}
           <div className="dash-row-lists">
             <section className="dash-card">
               <div className="dash-card__header">
@@ -1129,10 +696,13 @@ export default function DashboardPage() {
                             {item.category_name && (
                               <span className="dash-item-row__meta">{item.category_name}</span>
                             )}
+                            <span className="dash-track" aria-hidden="true">
+                              <i style={{ width: `${100 * item.quantity_sold / topProducts[0].quantity_sold}%` }} />
+                            </span>
                           </span>
                           <span className="dash-item-row__qty">
                             <strong>{item.quantity_sold}</strong>
-                            <span>đã bán</span>
+                            <span title="Tỷ lệ trên tổng số lượng bán">{share(item.quantity_sold, soldTotal)}</span>
                           </span>
                         </>
                       );
@@ -1218,7 +788,7 @@ export default function DashboardPage() {
             </section>
           </div>
 
-          {/* Hàng 4: Khối 8 — Đơn chờ xác nhận mới nhất (5 đơn) */}
+          {/* Đơn chờ xác nhận mới nhất */}
           <section className="dash-card">
             <div className="dash-card__header">
               <div className="dash-card__title-group">
