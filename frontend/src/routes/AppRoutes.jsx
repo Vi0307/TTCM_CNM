@@ -15,6 +15,7 @@ import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import ReportsPage from '../pages/admin/ReportsPage.jsx';
+import DashboardPage from '../pages/admin/DashboardPage.jsx';
 import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 import SocialCallbackPage from '../pages/auth/SocialCallbackPage';
 import OrderDetailPage from '../pages/admin/OrderDetailPage.jsx';
@@ -80,16 +81,7 @@ function AppRoutes() {
       <Route element={<AdminRouteGuard />}>
         {/* Route lồng nhau giúp giữ cố định khung AdminLayout (sidebar) khi chuyển giữa các trang con */}
         <Route path="/admin" element={<AdminLayout />}>
-        <Route
-          index
-          element={
-            <AdminPlaceholderPage
-              title="Tổng quan"
-              subtitle="Kế hoạch ngày 02/01"
-              description="Trang thống kê doanh thu, đơn hàng theo trạng thái và biến thể sắp hết hàng sẽ được làm ở bước tiếp theo."
-            />
-          }
-        />
+        <Route index element={<DashboardPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/new" element={<ProductFormPage />} />
         <Route path="products/:id/edit" element={<ProductFormPage />} />
