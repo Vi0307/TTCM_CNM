@@ -26,10 +26,11 @@ class PolicyRagService
         $prompt = "Bạn là trợ lý chính sách của cửa hàng. Chỉ trả lời dựa trên NGỮ CẢNH bên dưới. Nếu ngữ cảnh không nêu câu trả lời, trả lời chính xác: Tài liệu cửa hàng chưa đề cập thông tin này. Không suy đoán hoặc dùng kiến thức bên ngoài. Trả lời bằng tiếng Việt, ngắn gọn.\n\nNGỮ CẢNH:\n{$context}{$historySection}\n\nCÂU HỎI HIỆN TẠI: {$question}";
 
         try {
-            $response = Http::timeout(25)->post('https://generativelanguage.googleapis.com/v1beta/models/'.config('services.gemini.chat_model').':generateContent?key='.urlencode($key), [
-                'contents' => [['parts' => [['text' => $prompt]]]],
-                'generationConfig' => ['temperature' => 0.1, 'maxOutputTokens' => 700],
-            ]);
+            $response = Http::connectTimeout(5)->timeout(25)->retry(2, 500, null, false)
+                ->post('https://generativelanguage.googleapis.com/v1beta/models/'.config('services.gemini.chat_model').':generateContent?key='.urlencode($key), [
+                    'contents' => [['parts' => [['text' => $prompt]]]],
+                    'generationConfig' => ['temperature' => 0.1, 'maxOutputTokens' => 700],
+                ]);
             if (!$response->successful()) {
                 throw new RuntimeException('Dịch vụ trả lời đang gặp lỗi.');
             }
@@ -49,11 +50,12 @@ class PolicyRagService
     private function embed(string $text, string $key): array
     {
         try {
-            $response = Http::timeout(25)->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key='.urlencode($key), [
-                'model' => 'models/gemini-embedding-001',
-                'content' => ['parts' => [['text' => $text]]],
-                'outputDimensionality' => 1536,
-            ]);
+            $response = Http::connectTimeout(5)->timeout(25)->retry(2, 500, null, false)
+                ->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key='.urlencode($key), [
+                    'model' => 'models/gemini-embedding-001',
+                    'content' => ['parts' => [['text' => $text]]],
+                    'outputDimensionality' => 1536,
+                ]);
             $values = $response->json('embedding.values');
             if (!$response->successful() || !is_array($values) || count($values) !== 1536) {
                 throw new RuntimeException('Không thể tạo embedding cho câu hỏi.');
