@@ -160,10 +160,15 @@ function ChatbotWidget() {
         )
       );
     } catch (error) {
-      const errorMessage =
-        error.response?.status === 401
-          ? 'Bạn cần đăng nhập để trò chuyện và lưu lịch sử tư vấn nhé.'
-          : error.response?.data?.message || 'Không kết nối được trợ lý. Bạn thử lại sau nhé.';
+      let errorMessage = error.response?.data?.message || 'Không kết nối được trợ lý. Bạn thử lại sau nhé.';
+      if (error.response?.status === 401) {
+        errorMessage = 'Bạn cần đăng nhập để trò chuyện và lưu lịch sử tư vấn nhé.';
+      } else if (error.response?.status === 429) {
+        const retryAfter = error.response?.data?.retry_after;
+        errorMessage =
+          error.response?.data?.message ||
+          `Bạn đã gửi quá nhiều câu hỏi liên tiếp. Vui lòng đợi ${retryAfter ? `${retryAfter} giây` : 'một lát'} rồi thử lại nhé.`;
+      }
       setMessages((prev) =>
         prev.map((message) =>
           message.id === botId
